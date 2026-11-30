@@ -1,1 +1,4578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SOLAR // TACTICAL 3D SIMULATOR</title>
 
+  <!-- Load Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Load Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    /* Custom High-Tech Styling strictly using #000000, #ff0000, and #ffffff */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #ffffff;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Subtle High-Tech Scanline Grid Overlay */
+    .hud-scanlines {
+      background-image: linear-gradient(
+        rgba(255, 255, 255, 0.03) 1px,
+        transparent 1px
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    /* Custom Scrollbar for Inspector Drawer */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #ff0000;
+      border-radius: 9999px;
+    }
+
+    /* High-Tech Range Slider */
+    input[type="range"].cyber-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.2);
+      height: 4px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].cyber-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ff0000;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 10px #ff0000;
+    }
+  </style>
+</head>
+<body class="bg-[#000000] text-[#ffffff] font-sans antialiased relative">
+
+  <!-- Full-Viewport 3D WebGL Canvas Container -->
+  <div id="canvasWrapper" class="fixed inset-0 z-0 bg-[#000000]">
+    <canvas id="solarCanvas"></canvas>
+  </div>
+
+  <!-- Subtle CRT/HUD Scanline Layer -->
+  <div class="fixed inset-0 z-10 hud-scanlines"></div>
+
+  <!-- Floating Hover Reticle Tooltip (Desktop) -->
+  <div
+    id="hoverTooltip"
+    class="fixed z-30 pointer-events-none hidden px-3 py-1.5 rounded border border-[#ff0000] bg-[#000000]/90 text-[#ffffff] font-mono text-xs shadow-[0_0_15px_rgba(255,0,0,0.6)]"
+  >
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-[#ff0000] animate-ping"></span>
+      <span id="hoverTooltipText" class="font-bold tracking-wider uppercase">SATURN</span>
+    </div>
+    <div class="text-[10px] text-[#ff0000] mt-0.5">[CLICK TO INSPECT]</div>
+  </div>
+
+  <!-- TOP HUD HEADER BAR -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / System Title -->
+      <div class="pointer-events-auto flex items-center gap-3 px-3.5 py-2 rounded-xl border border-[#ff0000]/70 bg-[#000000]/85 backdrop-blur-md shadow-[0_0_25px_rgba(255,0,0,0.25)]">
+        <div class="w-8 h-8 rounded-lg border border-[#ff0000] bg-[#ff0000]/15 flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4 text-[#ff0000]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="4" />
+            <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-25 12 12)" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-widest uppercase text-[#ffffff]">
+              SOLAR<span class="text-[#ff0000]">//</span>SIMULATOR
+            </h1>
+            <span class="hidden md:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded border border-[#ff0000] text-[#ff0000]">
+              3D TELEMETRY
+            </span>
+          </div>
+          <p class="text-[10px] sm:text-[11px] font-mono text-[#ffffff]/65">
+            CLICK ANY PLANET OR RING &bull; DRAG TO ROTATE &bull; SCROLL TO ZOOM
+          </p>
+        </div>
+      </div>
+
+      <!-- Top Right Simulation Controls -->
+      <div class="pointer-events-auto flex flex-wrap items-center gap-2 bg-[#000000]/85 backdrop-blur-md p-2 rounded-xl border border-[#ffffff]/20">
+        <!-- Orbit Speed Control -->
+        <div class="flex items-center gap-2 px-2.5 py-1 rounded-lg border border-[#ffffff]/15">
+          <span class="text-[10px] font-mono uppercase text-[#ffffff]/70">SPEED</span>
+          <input
+            id="speedSlider"
+            type="range"
+            min="0"
+            max="5"
+            step="0.25"
+            value="1"
+            class="cyber-slider w-16 sm:w-20"
+            aria-label="Orbital Velocity"
+          />
+          <span id="speedValueLabel" class="text-[11px] font-mono font-bold text-[#ff0000] w-8 text-right">1.0x</span>
+        </div>
+
+        <!-- Toggle Orbits -->
+        <button
+          id="toggleOrbitsBtn"
+          type="button"
+          class="px-2.5 py-1.5 rounded-lg border border-[#ff0000] bg-[#ff0000]/15 text-[#ffffff] font-mono text-[11px] uppercase tracking-wider hover:bg-[#ff0000] transition-colors cursor-pointer"
+        >
+          ORBITS: ON
+        </button>
+
+        <!-- Toggle SFX -->
+        <button
+          id="toggleAudioBtn"
+          type="button"
+          class="px-2.5 py-1.5 rounded-lg border border-[#ffffff]/25 hover:border-[#ff0000] text-[#ffffff] font-mono text-[11px] uppercase tracking-wider transition-colors cursor-pointer"
+        >
+          SFX: ON
+        </button>
+
+        <!-- Solar System Overview Reset -->
+        <button
+          id="resetViewBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-lg bg-[#ff0000] hover:bg-[#ff0000]/85 text-[#ffffff] font-mono font-bold text-[11px] uppercase tracking-wider shadow-[0_0_15px_rgba(255,0,0,0.5)] transition-all cursor-pointer"
+        >
+          SOLAR OVERVIEW
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- RIGHT / BOTTOM TACTICAL INSPECTOR DRAWER (Images + Explanations) -->
+  <aside
+    id="inspectorPanel"
+    class="fixed z-30 bottom-16 sm:bottom-auto sm:top-20 right-3 left-3 sm:left-auto sm:w-[400px] lg:w-[430px] max-h-[62vh] sm:max-h-[calc(100vh-145px)] rounded-2xl border border-[#ff0000] bg-[#000000]/92 backdrop-blur-xl shadow-[0_0_40px_rgba(255,0,0,0.3)] flex flex-col overflow-hidden transition-all duration-300"
+  >
+    <!-- Inspector Top Header -->
+    <div class="px-4 py-3 border-b border-[#ff0000]/40 bg-[#ff0000]/10 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#ff0000] animate-pulse shrink-0"></span>
+        <span id="inspectorSectorBadge" class="text-[11px] font-mono font-bold uppercase tracking-widest text-[#ffffff] truncate">
+          SECTOR 00 // STAR CORE
+        </span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          id="prevBodyBtn"
+          type="button"
+          class="px-2 py-1 rounded border border-[#ffffff]/25 hover:border-[#ff0000] text-[11px] font-mono text-[#ffffff] cursor-pointer"
+          title="Previous Celestial Object"
+        >
+          &larr;
+        </button>
+        <button
+          id="nextBodyBtn"
+          type="button"
+          class="px-2 py-1 rounded border border-[#ffffff]/25 hover:border-[#ff0000] text-[11px] font-mono text-[#ffffff] cursor-pointer"
+          title="Next Celestial Object"
+        >
+          &rarr;
+        </button>
+        <button
+          id="collapseInspectorBtn"
+          type="button"
+          class="px-2 py-1 rounded border border-[#ff0000]/60 hover:bg-[#ff0000] text-[11px] font-mono text-[#ffffff] cursor-pointer"
+          title="Minimize Inspector"
+        >
+          HIDE
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Content Body -->
+    <div class="overflow-y-auto p-4 space-y-4">
+      <!-- Visual Media Switcher Tabs (Satellite Photo vs Tactical Schematic) -->
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="bodyName" class="text-2xl font-extrabold tracking-tight uppercase text-[#ffffff]">
+          THE SUN (SOL)
+        </h2>
+        <div class="flex rounded-lg border border-[#ffffff]/20 p-0.5 bg-[#000000]">
+          <button
+            id="viewPhotoBtn"
+            type="button"
+            class="px-2.5 py-1 rounded-md bg-[#ff0000] text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors"
+          >
+            IMAGERY
+          </button>
+          <button
+            id="viewSchematicBtn"
+            type="button"
+            class="px-2.5 py-1 rounded-md text-[#ffffff]/70 hover:text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors"
+          >
+            STRUCTURE
+          </button>
+        </div>
+      </div>
+
+      <!-- Visual Viewport Frame -->
+      <div class="relative rounded-xl border border-[#ff0000]/60 bg-[#000000] overflow-hidden">
+        <!-- High-Tech Corner Brackets -->
+        <div class="absolute top-2 left-2 w-3 h-3 border-t-2 border-l-2 border-[#ff0000] z-10 pointer-events-none"></div>
+        <div class="absolute top-2 right-2 w-3 h-3 border-t-2 border-r-2 border-[#ff0000] z-10 pointer-events-none"></div>
+        <div class="absolute bottom-8 left-2 w-3 h-3 border-b-2 border-l-2 border-[#ff0000] z-10 pointer-events-none"></div>
+        <div class="absolute bottom-8 right-2 w-3 h-3 border-b-2 border-r-2 border-[#ff0000] z-10 pointer-events-none"></div>
+
+        <!-- Mode A: True-Color Space Observatory Imagery -->
+        <div id="photoViewport" class="relative">
+          <img
+            id="bodyImage"
+            src="https://placehold.co/800x440/000000/ff0000?text=SOLAR+OBSERVATORY+FEED"
+            alt="Celestial Body Feed"
+            onerror="this.onerror=null;this.src='https://placehold.co/800x440/000000/ff0000?text=DEEP+SPACE+TELEMETRY+IMAGE';"
+            class="w-full h-44 sm:h-48 object-cover block contrast-105"
+          />
+          <!-- Subtle Bottom Vignette -->
+          <div class="absolute inset-0 bg-gradient-to-t from-[#000000]/80 via-transparent to-transparent pointer-events-none"></div>
+        </div>
+
+        <!-- Mode B: Custom SVG Structural Cross-Section Diagram -->
+        <div id="schematicViewport" class="hidden h-44 sm:h-48 w-full bg-[#000000] flex items-center justify-center p-3">
+          <!-- Custom SVG injected dynamically per planet -->
+        </div>
+
+        <!-- Image Caption Footer -->
+        <div class="px-3 py-1.5 bg-[#000000] border-t border-[#ffffff]/15 flex items-center justify-between text-[10px] font-mono">
+          <span id="imageCaptionText" class="text-[#ff0000] font-semibold truncate">
+            FIG 00 // SOLAR CORONA &amp; PHOTOSPHERE
+          </span>
+          <span class="text-[#ffffff]/50 shrink-0">OPTICAL LOCK</span>
+        </div>
+      </div>
+
+      <!-- Primary Explanation Text -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-[10px] font-mono uppercase tracking-widest text-[#ff0000] font-bold">
+            // ASTROPHYSICAL BRIEFING
+          </div>
+          <button
+            id="jumpParentBtn"
+            type="button"
+            class="hidden px-2 py-0.5 rounded border border-[#ff0000] bg-[#ff0000]/15 hover:bg-[#ff0000] text-[#ffffff] font-mono text-[10px] uppercase cursor-pointer transition-colors"
+          >
+            &uarr; PARENT PLANET
+          </button>
+        </div>
+        <p id="bodyDescription" class="text-xs sm:text-sm text-[#ffffff]/90 leading-relaxed">
+          The Sun is a G-type main-sequence star containing 99.86% of the Solar System's known mass. Nuclear fusion in its core converts 600 million tons of hydrogen into helium every second.
+        </p>
+      </div>
+
+      <!-- Orbiting Moons Quick-Jump Matrix (Shown when inspecting a Planet with Moons) -->
+      <div id="planetMoonsBox" class="hidden rounded-xl border border-[#ff0000]/45 bg-[#000000] p-3 space-y-2">
+        <div class="text-[10px] font-mono uppercase tracking-widest text-[#ffffff]/75 flex items-center justify-between">
+          <span>ORBITING SATELLITES (MOONS)</span>
+          <span id="planetMoonsCount" class="text-[#ff0000] font-bold">0 MOONS</span>
+        </div>
+        <div id="planetMoonsList" class="flex flex-wrap gap-1.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Interactive Sub-Parts / Features Selector -->
+      <div class="rounded-xl border border-[#ffffff]/15 bg-[#000000] p-3 space-y-2.5">
+        <div class="text-[10px] font-mono uppercase tracking-widest text-[#ffffff]/70 flex items-center justify-between">
+          <span>INSPECT SUB-SYSTEMS</span>
+          <span class="text-[#ff0000]">TAP TO ANALYZE</span>
+        </div>
+        <div id="subFeaturesTabs" class="flex flex-wrap gap-1.5">
+          <!-- Populated dynamically -->
+        </div>
+        <div class="pt-1 border-t border-[#ffffff]/10">
+          <div id="subFeatureTitle" class="text-xs font-mono font-bold text-[#ff0000] mb-1">
+            CORE FUSION REACTOR
+          </div>
+          <p id="subFeatureDetail" class="text-xs text-[#ffffff]/80 leading-relaxed">
+            Temperatures reach 15 million degrees Celsius, generating outward radiation pressure that balances gravitational collapse.
+          </p>
+        </div>
+      </div>
+
+      <!-- Telemetry Data Grid -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="rounded-lg border border-[#ffffff]/15 p-2.5 bg-[#000000]">
+          <div class="text-[10px] font-mono uppercase text-[#ffffff]/50">EQUATORIAL DIAMETER</div>
+          <div id="statDiameter" class="text-xs sm:text-sm font-mono font-bold text-[#ffffff] mt-0.5">1,392,700 km</div>
+        </div>
+        <div class="rounded-lg border border-[#ffffff]/15 p-2.5 bg-[#000000]">
+          <div class="text-[10px] font-mono uppercase text-[#ffffff]/50">SEMI-MAJOR AXIS</div>
+          <div id="statDistance" class="text-xs sm:text-sm font-mono font-bold text-[#ff0000] mt-0.5">0.00 AU (ORIGIN)</div>
+        </div>
+        <div class="rounded-lg border border-[#ffffff]/15 p-2.5 bg-[#000000]">
+          <div class="text-[10px] font-mono uppercase text-[#ffffff]/50">SIDEREAL PERIOD</div>
+          <div id="statPeriod" class="text-xs sm:text-sm font-mono font-bold text-[#ffffff] mt-0.5">230M YRS (GALACTIC)</div>
+        </div>
+        <div class="rounded-lg border border-[#ffffff]/15 p-2.5 bg-[#000000]">
+          <div class="text-[10px] font-mono uppercase text-[#ffffff]/50">MEAN / RANGE TEMP</div>
+          <div id="statTemp" class="text-xs sm:text-sm font-mono font-bold text-[#ff0000] mt-0.5">5,500 °C</div>
+        </div>
+        <div class="rounded-lg border border-[#ffffff]/15 p-2.5 bg-[#000000]">
+          <div class="text-[10px] font-mono uppercase text-[#ffffff]/50">ECCENTRICITY (e)</div>
+          <div id="statEccentricity" class="text-xs sm:text-sm font-mono font-bold text-[#ffffff] mt-0.5">0.0000</div>
+        </div>
+        <div class="rounded-lg border border-[#ffffff]/15 p-2.5 bg-[#000000]">
+          <div class="text-[10px] font-mono uppercase text-[#ffffff]/50">AXIAL OBLIQUITY</div>
+          <div id="statObliquity" class="text-xs sm:text-sm font-mono font-bold text-[#ff0000] mt-0.5">7.25°</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Re-Open Inspector Button (Shown when Inspector is minimized) -->
+  <button
+    id="reopenInspectorBtn"
+    type="button"
+    class="hidden fixed z-30 bottom-16 right-4 px-4 py-2.5 rounded-xl border border-[#ff0000] bg-[#000000]/90 text-[#ffffff] font-mono text-xs font-bold uppercase tracking-wider shadow-[0_0_20px_rgba(255,0,0,0.6)] hover:bg-[#ff0000] transition-all cursor-pointer"
+  >
+    OPEN TELEMETRY PANEL
+  </button>
+
+  <!-- BOTTOM CELESTIAL NODE NAVIGATION BAR -->
+  <nav
+    aria-label="Solar System Bodies"
+    class="fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-3 pointer-events-none"
+  >
+    <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-2">
+      <!-- Category Filter + Scrollable Roster of Clickable Celestial Bodies -->
+      <div class="pointer-events-auto flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-[#ffffff]/20 bg-[#000000]/88 backdrop-blur-md w-full lg:w-auto overflow-hidden">
+        <!-- Quick Filter Pills -->
+        <div class="flex items-center gap-1 pr-2 border-r border-[#ffffff]/15 shrink-0">
+          <button
+            id="filterAllBtn"
+            type="button"
+            class="px-2 py-1 rounded bg-[#ff0000] text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer"
+          >
+            ALL
+          </button>
+          <button
+            id="filterPlanetsBtn"
+            type="button"
+            class="px-2 py-1 rounded border border-[#ffffff]/20 hover:border-[#ff0000] text-[#ffffff]/80 font-mono text-[10px] uppercase cursor-pointer"
+          >
+            PLANETS
+          </button>
+          <button
+            id="filterMoonsBtn"
+            type="button"
+            class="px-2 py-1 rounded border border-[#ffffff]/20 hover:border-[#ff0000] text-[#ffffff]/80 font-mono text-[10px] uppercase cursor-pointer"
+          >
+            MOONS
+          </button>
+        </div>
+
+        <!-- Scrollable Celestial Roster -->
+        <div
+          id="rosterBar"
+          class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+        >
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- Desktop Zoom Controls -->
+      <div class="pointer-events-auto hidden lg:flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-[#ffffff]/20 bg-[#000000]/88 backdrop-blur-md shrink-0">
+        <button
+          id="zoomOutBtn"
+          type="button"
+          class="w-7 h-7 rounded border border-[#ffffff]/25 hover:border-[#ff0000] font-mono text-sm font-bold text-[#ffffff] flex items-center justify-center cursor-pointer"
+          title="Zoom Out"
+        >
+          -
+        </button>
+        <span class="text-[10px] font-mono uppercase text-[#ffffff]/60 px-1">ZOOM</span>
+        <button
+          id="zoomInBtn"
+          type="button"
+          class="w-7 h-7 rounded border border-[#ffffff]/25 hover:border-[#ff0000] font-mono text-sm font-bold text-[#ffffff] flex items-center justify-center cursor-pointer"
+          title="Zoom In"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Three.js & Interactive Solar System Engine -->
+  <script>
+    /**
+     * SOLAR SYSTEM TACTICAL 3D SIMULATOR — ASTRONOMICAL PRECISION EDITION
+     * Features true Keplerian elliptical orbits (eccentricity, inclination, ascending node),
+     * parent-equatorial moon orbital frames, binary Pluto-Charon barycenter dynamics,
+     * active cryovolcanic geyser plumes, and NASA/JPL surface topography & telemetry.
+     */
+
+    // =========================================================================
+    // 1. COMPLETE ASTRONOMICAL DATABASE (Sun, Planets, Belt, Pluto & 22 Moons)
+    // =========================================================================
+    const SOLAR_BODIES = [
+      // --- STAR ---
+      {
+        id: 'sun',
+        name: 'THE SUN (SOL)',
+        shortName: 'SUN',
+        category: 'planet',
+        sector: 'SECTOR 00 // G2V MAIN-SEQUENCE STAR',
+        radius: 6.4,
+        distance: 0,
+        orbitSpeed: 0,
+        rotationSpeed: 0.003,
+        tilt: 0.1265, // 7.25° to ecliptic
+        textureType: 'sun',
+        imageUrl: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001435/GSFC_20171208_Archive_e001435~medium.jpg',
+        fallbackText: 'SOLAR+CORONA+OBSERVATORY+FEED',
+        imageCaption: 'FIG 00 // SDO EXTREME ULTRAVIOLET CORONA',
+        description:
+          'The gravitational anchor of our Solar System. The Sun contains 99.86% of all mass in the system, generating immense magnetic fields, coronal loops, and solar wind that carve out the heliosphere.',
+        stats: {
+          diameter: '1,392,700 km',
+          distance: '0.00 AU (ORIGIN)',
+          period: '230M YRS (GALACTIC)',
+          temp: '5,500 °C (PHOTOSPHERE)',
+          eccentricity: '0.0000 (BARYCENTER)',
+          obliquity: '7.25°'
+        },
+        subFeatures: [
+          {
+            title: 'CORE FUSION REACTOR',
+            detail: 'At 15,000,000 °C and 250 billion atmospheres of pressure, proton-proton nuclear fusion converts 600M tons of hydrogen per second into helium.'
+          },
+          {
+            title: 'CONVECTIVE GRANULATION',
+            detail: 'Boiling plasma cells thousands of kilometers wide rise to the photosphere, giving the Sun its mottled cellular surface and magnetic sunspot pairs.'
+          },
+          {
+            title: 'CORONAL LOOPS & HELIOSPHERE',
+            detail: 'Magnetic flux tubes arch thousands of kilometers above active sunspot regions while solar wind expands well beyond Pluto.'
+          }
+        ],
+        layers: [
+          { label: 'CORE (15M °C)', r: 22, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'RADIATIVE ZONE', r: 44, fill: '#000000', stroke: '#ff0000' },
+          { label: 'CONVECTIVE ZONE', r: 64, fill: '#000000', stroke: '#ffffff' },
+          { label: 'CORONA', r: 80, fill: 'none', stroke: '#ff0000', dash: '4,4' }
+        ]
+      },
+
+      // --- MERCURY ---
+      {
+        id: 'mercury',
+        name: 'MERCURY',
+        shortName: 'MERCURY',
+        category: 'planet',
+        sector: 'SECTOR 01 // TERRESTRIAL PLANET (0 MOONS)',
+        radius: 1.0,
+        distance: 12.5,
+        orbitInclination: 0.1222, // 7.00° true inclination
+        orbitEccentricity: 0.2056, // Highest planetary eccentricity!
+        orbitAscendingNode: 0.843,
+        orbitPeriapsis: 0.508,
+        initialMeanAnomaly: 3.05,
+        orbitSpeed: 0.0155,
+        rotationSpeed: 0.004,
+        tilt: 0.0006, // 0.034° nearly upright
+        bumpScale: 0.044,
+        textureType: 'mercury',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA15162/PIA15162~medium.jpg',
+        fallbackText: 'MERCURY+MESSENGER+ORBITAL+SCAN',
+        imageCaption: 'FIG 01 // MESSENGER CALORIS BASIN & SCARPS',
+        description:
+          'The smallest and innermost planet in the Solar System, following the most eccentric orbit of any major planet (e = 0.2056). Stripped of an atmosphere, its heavily cratered grey silicate crust features the 1,550 km Caloris Basin.',
+        stats: {
+          diameter: '4,879 km',
+          distance: '0.387 AU (57.91M km)',
+          period: '87.97 EARTH DAYS',
+          temp: '-180 °C TO 430 °C',
+          eccentricity: '0.2056',
+          obliquity: '0.03°'
+        },
+        subFeatures: [
+          {
+            title: 'OVERSIZED IRON CORE',
+            detail: 'Mercury’s metallic core occupies roughly 85% of the planet’s radius—the highest iron-to-rock ratio of any major planet.'
+          },
+          {
+            title: 'CALORIS IMPACT BASIN',
+            detail: 'A 1,550 km wide golden-floored impact basin surrounded by concentric mountain rings formed 3.8 billion years ago.'
+          },
+          {
+            title: '3:2 SPIN-ORBIT RESONANCE',
+            detail: 'Mercury rotates three times on its axis for every two eccentric orbits completed around the Sun.'
+          }
+        ],
+        layers: [
+          { label: 'SOLID/LIQUID IRON CORE', r: 54, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'SILICATE MANTLE', r: 70, fill: '#000000', stroke: '#ffffff' },
+          { label: 'CRATERED CRUST', r: 78, fill: 'none', stroke: '#ff0000' }
+        ]
+      },
+
+      // --- VENUS ---
+      {
+        id: 'venus',
+        name: 'VENUS',
+        shortName: 'VENUS',
+        category: 'planet',
+        sector: 'SECTOR 02 // TERRESTRIAL PLANET (0 MOONS)',
+        radius: 1.55,
+        distance: 18,
+        orbitInclination: 0.0592, // 3.39°
+        orbitEccentricity: 0.0068, // Nearly circular!
+        orbitAscendingNode: 1.338,
+        orbitPeriapsis: 0.958,
+        initialMeanAnomaly: 0.88,
+        orbitSpeed: 0.0112,
+        rotationSpeed: -0.0025,
+        tilt: 3.0955, // 177.36° retrograde axial tilt
+        bumpScale: 0.006,
+        atmosphere: { dayColor: [1.0, 0.84, 0.48], sunsetColor: [1.0, 0.52, 0.18], density: 0.92, power: 3.4 },
+        textureType: 'venus',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA00271/PIA00271~medium.jpg',
+        fallbackText: 'VENUS+MAGELLAN+RADAR+TOPOGRAPHY',
+        imageCaption: 'FIG 02 // SULFURIC ACID CLOUD DECK & Y-WAVE',
+        description:
+          'Shrouded in super-rotating golden-cream sulfuric acid clouds sculpted into a planetary Y-wave, Venus suffers from a runaway greenhouse effect that makes its surface hotter than Mercury.',
+        stats: {
+          diameter: '12,104 km',
+          distance: '0.723 AU (108.21M km)',
+          period: '224.70 EARTH DAYS',
+          temp: '465 °C (SURFACE)',
+          eccentricity: '0.0068',
+          obliquity: '177.36° (RETROGRADE)'
+        },
+        subFeatures: [
+          {
+            title: 'SUPERCRITICAL CO2 ATMOSPHERE',
+            detail: 'Surface atmospheric pressure is 92 bars—equivalent to diving 900 meters beneath Earth’s oceans.'
+          },
+          {
+            title: 'RETROGRADE ROTATION',
+            detail: 'Venus spins backwards (east to west) with a 177.36° axial tilt so slowly that a single solar day lasts 116.75 Earth days.'
+          },
+          {
+            title: 'MAXWELL MONTES',
+            detail: 'A towering volcanic massif rising 11 km above the mean planetary radius, mapped via Magellan orbital radar.'
+          }
+        ],
+        layers: [
+          { label: 'IRON-NICKEL CORE', r: 34, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'ROCKY MANTLE', r: 64, fill: '#000000', stroke: '#ffffff' },
+          { label: 'DENSE CO2 CLOUD DECK', r: 80, fill: 'none', stroke: '#ff0000', dash: '3,3' }
+        ]
+      },
+
+      // --- EARTH & LUNA ---
+      {
+        id: 'earth',
+        name: 'EARTH',
+        shortName: 'EARTH',
+        category: 'planet',
+        sector: 'SECTOR 03 // TERRESTRIAL BIOSPHERE (1 MOON)',
+        radius: 1.75,
+        distance: 25,
+        orbitInclination: 0.0,
+        orbitEccentricity: 0.0167,
+        orbitAscendingNode: 0.0,
+        orbitPeriapsis: 1.796,
+        initialMeanAnomaly: 1.75,
+        orbitSpeed: 0.0088,
+        rotationSpeed: 0.016,
+        tilt: 0.4091, // 23.44° true obliquity
+        bumpScale: 0.016,
+        atmosphere: { dayColor: [0.28, 0.64, 1.0], sunsetColor: [1.0, 0.42, 0.14], density: 1.05, power: 3.6 },
+        textureType: 'earth',
+        hasClouds: true,
+        hasCityLights: true,
+        imageUrl: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e002131/GSFC_20171208_Archive_e002131~medium.jpg',
+        fallbackText: 'EARTH+ORBITAL+TELEMETRY+SCAN',
+        imageCaption: 'FIG 03 // BLUE MARBLE CONTINENTS & CLOUD DECK',
+        description:
+          'The largest terrestrial world and the only astronomical body confirmed to harbor liquid surface oceans, active plate tectonics, and a self-sustaining biosphere.',
+        stats: {
+          diameter: '12,742 km',
+          distance: '1.000 AU (149.60M km)',
+          period: '365.256 DAYS',
+          temp: '15 °C (GLOBAL MEAN)',
+          eccentricity: '0.0167',
+          obliquity: '23.44°'
+        },
+        subFeatures: [
+          {
+            title: 'GEODYNAMO MAGNETOSPHERE',
+            detail: 'Convecting liquid iron in the outer core generates a dipole magnetic field that deflects solar wind particles.'
+          },
+          {
+            title: 'HYDROSPHERE & TECTONICS',
+            detail: '71% of the crust is covered by liquid water oceans, continuously recycled by subducting lithospheric plates.'
+          },
+          {
+            title: 'NITROGEN-OXYGEN SHIELD',
+            detail: 'A 78% N2 / 21% O2 atmosphere with a stratospheric ozone layer absorbs harmful ultraviolet radiation.'
+          }
+        ],
+        layers: [
+          { label: 'INNER SOLID CORE', r: 20, fill: '#ffffff', stroke: '#ff0000' },
+          { label: 'LIQUID OUTER CORE', r: 40, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'SILICATE MANTLE', r: 68, fill: '#000000', stroke: '#ffffff' },
+          { label: 'CRUST & ATMOSPHERE', r: 79, fill: 'none', stroke: '#ff0000' }
+        ]
+      },
+      {
+        id: 'moon',
+        name: 'THE MOON (LUNA)',
+        shortName: 'LUNA',
+        category: 'moon',
+        parentId: 'earth',
+        sector: 'EARTH SATELLITE 01 // NATURAL MOON',
+        radius: 0.48, // True ~0.273x Earth radius visual scaling
+        moonDistance: 3.4,
+        moonSpeed: 0.042,
+        moonEccentricity: 0.0549,
+        moonInclination: 0.0898, // 5.145° to ecliptic
+        useEclipticPlane: true,
+        tidallyLocked: true,
+        rotationSpeed: 0.01,
+        tilt: 0.1166, // 6.68°
+        bumpScale: 0.036,
+        textureType: 'luna',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA00405/PIA00405~medium.jpg',
+        fallbackText: 'LUNA+ORBITAL+RECONNAISSANCE+SCAN',
+        imageCaption: 'FIG 03B // LUNAR MARIA & TYCHO RAY SYSTEM',
+        description:
+          'Earth’s sole natural satellite, formed 4.5 billion years ago from giant impact debris. Its dark volcanic maria (Tranquillitatis, Imbrium, Serenitatis) remain permanently locked facing Earth.',
+        stats: {
+          diameter: '3,474 km',
+          distance: '384,400 km FROM EARTH',
+          period: '27.32 EARTH DAYS',
+          temp: '-173 °C TO 127 °C',
+          eccentricity: '0.0549',
+          obliquity: '6.68°'
+        },
+        subFeatures: [
+          {
+            title: 'SYNCHRONOUS TIDAL LOCK',
+            detail: 'Gravitational torque synchronized Luna’s rotation with its orbit, keeping the dark basaltic Maria facing Earth.'
+          },
+          {
+            title: 'BASALTIC MARIA PLAINS',
+            detail: 'Ancient volcanic floodplains (Imbrium, Tranquillitatis, Procellarum) formed when asteroid impacts fractured the crust.'
+          },
+          {
+            title: 'TYCHO RAY SYSTEM',
+            detail: 'Bright radial ejecta streaks extending over 1,500 km across the southern lunar highlands.'
+          }
+        ],
+        layers: [
+          { label: 'IRON INNER CORE', r: 22, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'PARTIAL MELT BOUNDARY', r: 36, fill: '#000000', stroke: '#ff0000' },
+          { label: 'LITHOSPHERE MANTLE', r: 68, fill: '#000000', stroke: '#ffffff' },
+          { label: 'REGOLITH CRUST', r: 78, fill: 'none', stroke: '#ff0000' }
+        ]
+      },
+
+      // --- MARS & ITS 2 MOONS ---
+      {
+        id: 'mars',
+        name: 'MARS',
+        shortName: 'MARS',
+        category: 'planet',
+        sector: 'SECTOR 04 // TERRESTRIAL PLANET (2 MOONS)',
+        radius: 1.32,
+        distance: 33,
+        orbitInclination: 0.0323, // 1.85°
+        orbitEccentricity: 0.0934, // Prominent Martian orbital eccentricity
+        orbitAscendingNode: 0.865,
+        orbitPeriapsis: 5.0,
+        initialMeanAnomaly: 0.34,
+        orbitSpeed: 0.0072,
+        rotationSpeed: 0.015,
+        tilt: 0.4396, // 25.19°
+        bumpScale: 0.04,
+        atmosphere: { dayColor: [0.95, 0.56, 0.34], sunsetColor: [0.45, 0.65, 0.95], density: 0.48, power: 4.2 },
+        textureType: 'mars',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA04591/PIA04591~medium.jpg',
+        fallbackText: 'MARS+VALLES+MARINERIS+SCAN',
+        imageCaption: 'FIG 04 // OLYMPUS MONS, VALLES MARINERIS & ICE CAPS',
+        description:
+          'A cold, iron-oxide desert world home to Olympus Mons, the Tharsis volcanoes, the 4,000 km Valles Marineris canyon rift, dark basaltic Syrtis Major, and white polar ice caps.',
+        stats: {
+          diameter: '6,779 km',
+          distance: '1.524 AU (227.94M km)',
+          period: '686.98 EARTH DAYS',
+          temp: '-65 °C (GLOBAL MEAN)',
+          eccentricity: '0.0934',
+          obliquity: '25.19°'
+        },
+        subFeatures: [
+          {
+            title: 'OLYMPUS MONS & THARSIS',
+            detail: 'A colossal shield volcano standing 21.9 km high—nearly 2.5x the height of Everest—flanked by the three Tharsis Montes.'
+          },
+          {
+            title: 'VALLES MARINERIS',
+            detail: 'A tectonic rift system stretching over 4,000 km along the Martian equator and plunging up to 7 km deep.'
+          },
+          {
+            title: 'POLAR ICE CAPS',
+            detail: 'Layered deposits of water ice and seasonal dry ice (frozen CO2) at both Martian poles.'
+          }
+        ],
+        layers: [
+          { label: 'LIQUID IRON-SULFUR CORE', r: 36, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'SILICATE MANTLE', r: 66, fill: '#000000', stroke: '#ff0000' },
+          { label: 'IRON-OXIDE CRUST', r: 78, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'phobos',
+        name: 'PHOBOS',
+        shortName: 'PHOBOS',
+        category: 'moon',
+        parentId: 'mars',
+        sector: 'MARS SATELLITE 01 // INNER CAPTURED MOON',
+        radius: 0.28,
+        moonDistance: 2.15,
+        moonSpeed: 0.068,
+        moonEccentricity: 0.0151,
+        moonInclination: 0.019, // 1.09° to Mars equator
+        tidallyLocked: true,
+        rotationSpeed: 0.02,
+        tilt: 0.4396,
+        irregular: true,
+        bumpScale: 0.034,
+        textureType: 'phobos',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA10368/PIA10368~medium.jpg',
+        fallbackText: 'PHOBOS+STICKNEY+CRATER+SCAN',
+        imageCaption: 'FIG 04B // MRO HIRISE SCAN OF STICKNEY CRATER',
+        description:
+          'The larger and innermost of Mars’s two irregular moons. Orbiting just 6,000 km above the Martian surface, Phobos whips around Mars three times every Martian day with Stickney Crater facing inward.',
+        stats: {
+          diameter: '22.2 km (27×22×18 km)',
+          distance: '9,376 km FROM MARS',
+          period: '7 HRS 39 MINS',
+          temp: '-40 °C (MEAN)',
+          eccentricity: '0.0151',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'STICKNEY CRATER & GROOVES',
+            detail: 'A massive 9 km impact crater spanning nearly half the width of Phobos, surrounded by parallel tidal stress grooves.'
+          },
+          {
+            title: 'ORBITAL DECAY',
+            detail: 'Tidal forces draw Phobos 1.8 meters closer to Mars every century; in ~50 million years it will form a planetary ring.'
+          },
+          {
+            title: 'CARBONACEOUS REGOLITH',
+            detail: 'Covered in a meter-thick layer of dark, loose dust resembling C-type chondrite asteroids.'
+          }
+        ],
+        layers: [
+          { label: 'POROUS RUBBLE INTERIOR', r: 48, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'CARBONACEOUS REGOLITH', r: 74, fill: '#000000', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'deimos',
+        name: 'DEIMOS',
+        shortName: 'DEIMOS',
+        category: 'moon',
+        parentId: 'mars',
+        sector: 'MARS SATELLITE 02 // OUTER CAPTURED MOON',
+        radius: 0.22,
+        moonDistance: 3.1,
+        moonSpeed: 0.036,
+        moonEccentricity: 0.0003,
+        moonInclination: 0.031, // 1.79° to Mars equator
+        tidallyLocked: true,
+        rotationSpeed: 0.015,
+        tilt: 0.4396,
+        irregular: true,
+        bumpScale: 0.02,
+        textureType: 'tan-rock',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA11826/PIA11826~medium.jpg',
+        fallbackText: 'DEIMOS+OUTER+MARTIAN+MOON',
+        imageCaption: 'FIG 04C // SMOOTH REGOLITH BLANKETED DEIMOS',
+        description:
+          'The smaller, outermost moon of Mars. Deimos has a remarkably smooth appearance because thick blankets of fine dust have filled in most of its smaller craters.',
+        stats: {
+          diameter: '12.4 km (15×12×10 km)',
+          distance: '23,463 km FROM MARS',
+          period: '30.31 HOURS',
+          temp: '-40 °C (MEAN)',
+          eccentricity: '0.0003',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'VOLTAIRE & SWIFT CRATERS',
+            detail: 'Its two largest named craters, measuring roughly 2 to 3 km across and softened by regolith slumping.'
+          },
+          {
+            title: 'ULTRA-LOW ESCAPE VELOCITY',
+            detail: 'Gravity is so weak (0.003 m/s²) that a human could reach escape velocity simply by jumping.'
+          },
+          {
+            title: 'SLOW SKY DRIFT',
+            detail: 'From the surface of Mars, Deimos takes 2.7 days to cross the sky from horizon to horizon.'
+          }
+        ],
+        layers: [
+          { label: 'ICE-ROCK CORE', r: 45, fill: '#000000', stroke: '#ff0000' },
+          { label: 'FINE DUST MANTLE', r: 74, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+
+      // --- ASTEROID BELT ---
+      {
+        id: 'asteroid-belt',
+        name: 'ASTEROID BELT (CERES)',
+        shortName: 'BELT',
+        category: 'planet',
+        sector: 'SECTOR 04B // MAIN ORBITAL DEBRIS RING',
+        radius: 2.0,
+        distance: 41,
+        isBelt: true,
+        orbitSpeed: 0.005,
+        rotationSpeed: 0.002,
+        tilt: 0,
+        textureType: 'mercury',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA19562/PIA19562~medium.jpg',
+        fallbackText: 'CERES+AND+MAIN+ASTEROID+BELT',
+        imageCaption: 'FIG 04D // DWARF PLANET CERES & OCCATOR FACULAE',
+        description:
+          'A circumstellar torus between Mars and Jupiter populated by millions of rocky and metallic planetesimals prevented from coalescing into a planet by Jupiter’s gravity, anchored by dwarf planet Ceres.',
+        stats: {
+          diameter: '1.0 AU SPAN (939 km CERES)',
+          distance: '2.2 TO 3.2 AU',
+          period: '3 TO 6 EARTH YEARS',
+          temp: '-73 °C TO -108 °C',
+          eccentricity: '0.0760 (CERES)',
+          obliquity: '4.00° (CERES)'
+        },
+        subFeatures: [
+          {
+            title: 'DWARF PLANET CERES',
+            detail: 'Containing a third of the belt’s entire mass, Ceres is a 939 km icy protoplanet with bright sodium carbonate deposits in Occator Crater.'
+          },
+          {
+            title: 'KIRKWOOD GAPS',
+            detail: 'Orbital resonance zones cleared out by Jupiter’s gravitational perturbations, separating asteroid families.'
+          },
+          {
+            title: 'M-TYPE METALLIC BODIES',
+            detail: 'Objects like 16 Psyche are rich in exposed nickel-iron, offering remnants of ancient planetary cores.'
+          }
+        ],
+        layers: [
+          { label: 'INNER C-TYPE (CARBON)', r: 42, fill: 'none', stroke: '#ffffff', dash: '2,4' },
+          { label: 'KIRKWOOD RESONANCE GAP', r: 58, fill: 'none', stroke: '#ff0000', dash: '6,3' },
+          { label: 'OUTER S/M-TYPE ORBITS', r: 76, fill: 'none', stroke: '#ffffff', dash: '3,3' }
+        ]
+      },
+
+      // --- JUPITER & ITS 4 GALILEAN MOONS ---
+      {
+        id: 'jupiter',
+        name: 'JUPITER',
+        shortName: 'JUPITER',
+        category: 'planet',
+        sector: 'SECTOR 05 // GAS GIANT (95 MOONS // 4 GALILEAN)',
+        radius: 3.8,
+        distance: 52,
+        orbitInclination: 0.0227, // 1.30°
+        orbitEccentricity: 0.0489,
+        orbitAscendingNode: 1.755,
+        orbitPeriapsis: 4.78,
+        initialMeanAnomaly: 0.6,
+        oblateness: 0.0649, // True polar flattening
+        orbitSpeed: 0.004,
+        rotationSpeed: 0.028,
+        tilt: 0.0546, // 3.13°
+        bumpScale: 0.008,
+        hasFaintRings: true,
+        atmosphere: { dayColor: [0.95, 0.82, 0.65], sunsetColor: [0.85, 0.45, 0.25], density: 0.65, power: 4.0 },
+        textureType: 'jupiter',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA22946/PIA22946~medium.jpg',
+        fallbackText: 'JUPITER+JUNO+CYCLONE+TELEMETRY',
+        imageCaption: 'FIG 05 // JUNO CLOUD BELTS & GREAT RED SPOT',
+        description:
+          'The colossus of the Solar System—more than twice as massive as all other planets combined. Jupiter’s rapid 9.9-hour spin flattens its poles by 6.5% and drives cream, amber, and rust cloud bands plus the Great Red Spot.',
+        stats: {
+          diameter: '139,820 km',
+          distance: '5.204 AU (778.57M km)',
+          period: '11.86 EARTH YEARS',
+          temp: '-110 °C (1 BAR LEVEL)',
+          eccentricity: '0.0489',
+          obliquity: '3.13°'
+        },
+        subFeatures: [
+          {
+            title: 'THE GREAT RED SPOT',
+            detail: 'A persistent high-pressure anticyclonic storm wider than Earth, raging in the Southern Equatorial Belt with winds exceeding 430 km/h.'
+          },
+          {
+            title: 'METALLIC HYDROGEN OCEAN',
+            detail: 'Under crushing interior pressures, liquid hydrogen becomes electrically conductive, powering the strongest planetary magnetic field.'
+          },
+          {
+            title: 'GALILEAN MOON SYSTEM',
+            detail: 'Orbited in a 4:2:1 Laplace orbital resonance by Io, Europa, Ganymede, and Callisto.'
+          }
+        ],
+        layers: [
+          { label: 'DILUTE ROCK/ICE CORE', r: 22, fill: '#ffffff', stroke: '#ff0000' },
+          { label: 'METALLIC HYDROGEN', r: 58, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'MOLECULAR H2/HE ENVELOPE', r: 78, fill: '#000000', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'io',
+        name: 'IO',
+        shortName: 'IO',
+        category: 'moon',
+        parentId: 'jupiter',
+        sector: 'JUPITER SATELLITE 01 // VOLCANIC GALILEAN MOON',
+        radius: 0.56,
+        moonDistance: 5.2,
+        moonSpeed: 0.052,
+        moonEccentricity: 0.0041,
+        moonInclination: 0.0009,
+        tidallyLocked: true,
+        rotationSpeed: 0.015,
+        tilt: 0.0546,
+        bumpScale: 0.025,
+        textureType: 'io',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA02308/PIA02308~medium.jpg',
+        fallbackText: 'IO+SULFUR+VOLCANOES+GALILEO',
+        imageCaption: 'FIG 05B // SULFUR LAVA LAKES & PELE PLUME',
+        description:
+          'The most geologically active body in the Solar System. Tidal flexing between Jupiter, Europa, and Ganymede heats Io’s interior, fueling over 400 active sulfur-silicate volcanoes including Pele and Loki Patera.',
+        stats: {
+          diameter: '3,643 km',
+          distance: '421,700 km FROM JUPITER',
+          period: '1.77 EARTH DAYS',
+          temp: '-130 °C (1,600 °C LAVA)',
+          eccentricity: '0.0041',
+          obliquity: '0.05°'
+        },
+        subFeatures: [
+          {
+            title: 'LAPLACE ORBITAL RESONANCE',
+            detail: 'Io orbits Jupiter 4 times for every 2 orbits of Europa and 1 orbit of Ganymede, pumping continuous tidal friction.'
+          },
+          {
+            title: 'LOKI PATERA & PELE',
+            detail: 'Vast molten lava lakes and red-ringed sulfur plumes erupting up to 300 km into space above Io’s yellow-orange crust.'
+          },
+          {
+            title: 'IO PLASMA TORUS',
+            detail: 'Ionized sulfur and oxygen atoms stripped from Io form a glowing radiation doughnut along its orbit.'
+          }
+        ],
+        layers: [
+          { label: 'IRON-SULFIDE CORE', r: 30, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'MAGMA OCEAN MANTLE', r: 64, fill: '#000000', stroke: '#ff0000' },
+          { label: 'SULFUR-SILICATE CRUST', r: 78, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'europa',
+        name: 'EUROPA',
+        shortName: 'EUROPA',
+        category: 'moon',
+        parentId: 'jupiter',
+        sector: 'JUPITER SATELLITE 02 // OCEAN GALILEAN MOON',
+        radius: 0.5,
+        moonDistance: 6.4,
+        moonSpeed: 0.036,
+        moonEccentricity: 0.009,
+        moonInclination: 0.0082,
+        tidallyLocked: true,
+        rotationSpeed: 0.014,
+        tilt: 0.0546,
+        bumpScale: 0.018,
+        textureType: 'europa',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA19048/PIA19048~medium.jpg',
+        fallbackText: 'EUROPA+FRACTURED+ICE+SHELL',
+        imageCaption: 'FIG 05C // LINEAE ICE RIDGES & SUBSURFACE OCEAN',
+        description:
+          'Encased in a smooth, bright water-ice shell crisscrossed by reddish-brown tectonic cycloidal lineae, Europa hides a global saltwater ocean containing twice as much water as all of Earth’s oceans.',
+        stats: {
+          diameter: '3,121 km',
+          distance: '670,900 km FROM JUPITER',
+          period: '3.55 EARTH DAYS',
+          temp: '-160 °C (SURFACE)',
+          eccentricity: '0.0090',
+          obliquity: '0.10°'
+        },
+        subFeatures: [
+          {
+            title: 'GLOBAL SUBSURFACE OCEAN',
+            detail: 'A 100 km deep liquid water ocean kept warm beneath a 15–25 km thick floating ice crust.'
+          },
+          {
+            title: 'REDDISH LINEAE FRACTURES',
+            detail: 'Double ridges stained by hydrated salts and sulfuric compounds upwelled from the ocean below.'
+          },
+          {
+            title: 'ASTROBIOLOGY TARGET',
+            detail: 'Hydrothermal vents on Europa’s rocky seafloor make it a premier candidate for extraterrestrial microbial life.'
+          }
+        ],
+        layers: [
+          { label: 'METALLIC CORE', r: 28, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'ROCKY SEAFLOOR MANTLE', r: 54, fill: '#000000', stroke: '#ffffff' },
+          { label: 'LIQUID WATER OCEAN', r: 70, fill: '#000000', stroke: '#ff0000' },
+          { label: 'FRACTURED ICE SHELL', r: 79, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'ganymede',
+        name: 'GANYMEDE',
+        shortName: 'GANYMEDE',
+        category: 'moon',
+        parentId: 'jupiter',
+        sector: 'JUPITER SATELLITE 03 // LARGEST SOLAR SYSTEM MOON',
+        radius: 0.78,
+        moonDistance: 7.8,
+        moonSpeed: 0.024,
+        moonEccentricity: 0.0013,
+        moonInclination: 0.0035,
+        tidallyLocked: true,
+        rotationSpeed: 0.012,
+        tilt: 0.0546,
+        bumpScale: 0.028,
+        textureType: 'ganymede',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA00716/PIA00716~medium.jpg',
+        fallbackText: 'GANYMEDE+GROOVED+TERRAIN+SCAN',
+        imageCaption: 'FIG 05D // DARK GALILEO REGIO & GROOVED SULCI',
+        description:
+          'The largest moon in the Solar System—bigger than the planet Mercury—and the only moon known to generate its own intrinsic magnetosphere from a liquid iron core.',
+        stats: {
+          diameter: '5,268 km',
+          distance: '1.07M km FROM JUPITER',
+          period: '7.15 EARTH DAYS',
+          temp: '-163 °C (MEAN)',
+          eccentricity: '0.0013',
+          obliquity: '0.20°'
+        },
+        subFeatures: [
+          {
+            title: 'INTRINSIC MAGNETOSPHERE',
+            detail: 'A convecting liquid iron core produces a magnetic field nested inside Jupiter’s giant magnetosphere.'
+          },
+          {
+            title: 'GALILEO REGIO & GROOVED SULCI',
+            detail: 'Dark, ancient heavily cratered regions contrast with younger, lighter-colored grooved tectonic bands.'
+          },
+          {
+            title: 'SANDWICHED ICE-OCEAN LAYERS',
+            detail: 'Multiple stacked layers of liquid water separated by high-pressure phases of ice deep inside.'
+          }
+        ],
+        layers: [
+          { label: 'LIQUID IRON CORE', r: 24, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'SILICATE MANTLE', r: 48, fill: '#000000', stroke: '#ffffff' },
+          { label: 'SUBSURFACE OCEAN & ICE', r: 78, fill: 'none', stroke: '#ff0000' }
+        ]
+      },
+      {
+        id: 'callisto',
+        name: 'CALLISTO',
+        shortName: 'CALLISTO',
+        category: 'moon',
+        parentId: 'jupiter',
+        sector: 'JUPITER SATELLITE 04 // OUTER GALILEAN MOON',
+        radius: 0.7,
+        moonDistance: 9.4,
+        moonSpeed: 0.016,
+        moonEccentricity: 0.0074,
+        moonInclination: 0.0033,
+        tidallyLocked: true,
+        rotationSpeed: 0.01,
+        tilt: 0.0546,
+        bumpScale: 0.036,
+        textureType: 'callisto',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA03456/PIA03456~medium.jpg',
+        fallbackText: 'CALLISTO+VALHALLA+IMPACT+BASIN',
+        imageCaption: 'FIG 05E // ANCIENT CRATERED ICE-ROCK CRUST',
+        description:
+          'The outermost Galilean moon and the most heavily cratered object in the Solar System. Orbiting outside Jupiter’s intense radiation belts, Callisto has an ancient 4-billion-year-old surface.',
+        stats: {
+          diameter: '4,821 km',
+          distance: '1.88M km FROM JUPITER',
+          period: '16.69 EARTH DAYS',
+          temp: '-139 °C (MEAN)',
+          eccentricity: '0.0074',
+          obliquity: '0.19°'
+        },
+        subFeatures: [
+          {
+            title: 'VALHALLA MULTI-RING BASIN',
+            detail: 'A colossal 3,800 km wide concentric ring structure formed when a giant impactor struck Callisto’s icy crust.'
+          },
+          {
+            title: 'UNDIFFERENTIATED INTERIOR',
+            detail: 'Composed of roughly equal parts rock and water ice that never fully separated into a dense metallic core.'
+          },
+          {
+            title: 'LOW RADIATION HAVEN',
+            detail: 'Receives only 0.01 rem of radiation per day, making it ideal for future human exploration bases.'
+          }
+        ],
+        layers: [
+          { label: 'ROCK-ICE MIXED CORE', r: 44, fill: '#000000', stroke: '#ff0000' },
+          { label: 'SALTY SUBSURFACE OCEAN', r: 62, fill: '#000000', stroke: '#ffffff' },
+          { label: 'ANCIENT CRATERED CRUST', r: 78, fill: 'none', stroke: '#ff0000' }
+        ]
+      },
+
+      // --- SATURN & ITS 7 MAJOR MOONS ---
+      {
+        id: 'saturn',
+        name: 'SATURN',
+        shortName: 'SATURN',
+        category: 'planet',
+        sector: 'SECTOR 06 // RINGED GAS GIANT (146 MOONS // 7 MAJOR)',
+        radius: 3.2,
+        distance: 68,
+        orbitInclination: 0.0434, // 2.485°
+        orbitEccentricity: 0.0565,
+        orbitAscendingNode: 1.983,
+        orbitPeriapsis: 1.613,
+        initialMeanAnomaly: 5.53,
+        oblateness: 0.098, // Most oblate planet in the Solar System (9.8% polar flattening)
+        hasRings: true,
+        orbitSpeed: 0.0029,
+        rotationSpeed: 0.025,
+        tilt: 0.4665, // 26.73°
+        bumpScale: 0.005,
+        atmosphere: { dayColor: [0.96, 0.86, 0.62], sunsetColor: [0.88, 0.58, 0.32], density: 0.62, power: 4.0 },
+        textureType: 'saturn',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA21046/PIA21046~medium.jpg',
+        fallbackText: 'SATURN+CASSINI+RING+SYSTEM+SCAN',
+        imageCaption: 'FIG 06 // CASSINI GRAND FINALE GOLD BANDS & RINGS',
+        description:
+          'Adorned by a brilliant multi-band system of reflective water-ice rings spanning 282,000 km yet averaging only 10 meters thick. Saturn’s pale gold ammonia clouds wrap a gas giant less dense than water (0.687 g/cm³).',
+        stats: {
+          diameter: '116,460 km',
+          distance: '9.583 AU (1.434B km)',
+          period: '29.45 EARTH YEARS',
+          temp: '-140 °C (1 BAR LEVEL)',
+          eccentricity: '0.0565',
+          obliquity: '26.73°'
+        },
+        subFeatures: [
+          {
+            title: 'C, B, CASSINI & A RINGS',
+            detail: 'Billions of pure water-ice particles sculpted by shepherd moons and separated by the 4,800 km Cassini Division and Encke Gap.'
+          },
+          {
+            title: 'NORTH POLAR HEXAGON',
+            detail: 'A persistent six-sided jet stream wave pattern nearly 30,000 km across rotating around Saturn’s north pole.'
+          },
+          {
+            title: 'EXTENSIVE MOON SYSTEM',
+            detail: 'Surrounded in its 26.73° equatorial plane by Mimas, Enceladus, Tethys, Dione, Rhea, Titan, plus inclined Iapetus.'
+          }
+        ],
+        layers: [
+          { label: 'ROCK-ICE CORE', r: 24, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'METALLIC HYDROGEN', r: 46, fill: '#000000', stroke: '#ff0000' },
+          { label: 'H2/HE ATMOSPHERE', r: 62, fill: '#000000', stroke: '#ffffff' },
+          { label: 'ICE RING PLANE', r: 82, fill: 'none', stroke: '#ff0000', dash: '5,2' }
+        ]
+      },
+      {
+        id: 'mimas',
+        name: 'MIMAS',
+        shortName: 'MIMAS',
+        category: 'moon',
+        parentId: 'saturn',
+        sector: 'SATURN SATELLITE 01 // INNER ICY MOON',
+        radius: 0.25,
+        moonDistance: 8.3,
+        moonSpeed: 0.056,
+        moonEccentricity: 0.0196,
+        moonInclination: 0.027, // 1.57° relative to Saturn's equatorial ring plane
+        tidallyLocked: true,
+        rotationSpeed: 0.015,
+        tilt: 0.4665,
+        bumpScale: 0.04,
+        textureType: 'mimas',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA12570/PIA12570~medium.jpg',
+        fallbackText: 'MIMAS+HERSCHEL+CRATER+CASSINI',
+        imageCaption: 'FIG 06B // GIANT HERSCHEL IMPACT CRATER',
+        description:
+          'Saturn’s innermost major moon, famous for the giant 139 km Herschel Crater that spans a third of its diameter and gives Mimas its iconic "Death Star" silhouette.',
+        stats: {
+          diameter: '396 km',
+          distance: '185,520 km FROM SATURN',
+          period: '22.61 HOURS',
+          temp: '-209 °C (MEAN)',
+          eccentricity: '0.0196',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'HERSCHEL IMPACT CRATER',
+            detail: 'An impact so massive its shockwaves nearly shattered Mimas apart, leaving fractures on the opposite hemisphere.'
+          },
+          {
+            title: 'CASSINI DIVISION SCULPTOR',
+            detail: 'Mimas’s 2:1 orbital resonance clears ring particles out of the 4,800 km Cassini Division.'
+          },
+          {
+            title: 'YOUNG SUBSURFACE OCEAN',
+            detail: 'Orbital libration measurements suggest a recently formed liquid ocean beneath 25 km of ice.'
+          }
+        ],
+        layers: [
+          { label: 'ROCKY CORE', r: 32, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'WATER-ICE MANTLE', r: 74, fill: '#000000', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'enceladus',
+        name: 'ENCELADUS',
+        shortName: 'ENCELADUS',
+        category: 'moon',
+        parentId: 'saturn',
+        sector: 'SATURN SATELLITE 02 // CRYO-GEYSER ICE MOON',
+        radius: 0.3,
+        moonDistance: 9.2,
+        moonSpeed: 0.046,
+        moonEccentricity: 0.0047,
+        moonInclination: 0.0003,
+        hasGeysers: true,
+        tidallyLocked: true,
+        rotationSpeed: 0.014,
+        tilt: 0.4665,
+        bumpScale: 0.022,
+        textureType: 'enceladus',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA17202/PIA17202~medium.jpg',
+        fallbackText: 'ENCELADUS+TIGER+STRIPES+PLUMES',
+        imageCaption: 'FIG 06C // SOUTH POLAR WATER-ICE GEYSER JETS',
+        description:
+          'The most reflective body in the Solar System (Bond albedo 0.81), coated in fresh snow-white ice. Cryovolcanic geysers at its south pole blast ocean water and organic molecules into space, feeding Saturn’s E Ring.',
+        stats: {
+          diameter: '504 km',
+          distance: '238,020 km FROM SATURN',
+          period: '32.89 HOURS',
+          temp: '-198 °C (MEAN)',
+          eccentricity: '0.0047',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'TIGER STRIPE GEYSERS',
+            detail: 'Four parallel tectonic fissures vent supersonic plumes of water vapor, ice grains, salt, and hydrogen.'
+          },
+          {
+            title: 'HYDROTHERMAL SEAFLOOR',
+            detail: 'Cassini detected silica nanoparticles and molecular hydrogen, proving active hot-water rock chemistry.'
+          },
+          {
+            title: 'E-RING GENERATOR',
+            detail: 'Escaping ice crystals form Saturn’s vast, diffuse outer E Ring.'
+          }
+        ],
+        layers: [
+          { label: 'POROUS SILICATE CORE', r: 38, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'GLOBAL SALTWATER OCEAN', r: 62, fill: '#000000', stroke: '#ff0000' },
+          { label: 'BRIGHT SNOW-ICE CRUST', r: 78, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'tethys',
+        name: 'TETHYS',
+        shortName: 'TETHYS',
+        category: 'moon',
+        parentId: 'saturn',
+        sector: 'SATURN SATELLITE 03 // PURE WATER-ICE MOON',
+        radius: 0.36,
+        moonDistance: 10.1,
+        moonSpeed: 0.038,
+        moonEccentricity: 0.0001,
+        moonInclination: 0.0195,
+        tidallyLocked: true,
+        rotationSpeed: 0.013,
+        tilt: 0.4665,
+        bumpScale: 0.03,
+        textureType: 'tethys',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA18317/PIA18317~medium.jpg',
+        fallbackText: 'TETHYS+ITHACA+CHASMA+SCAN',
+        imageCaption: 'FIG 06D // ODYSSEUS CRATER & ITHACA CHASMA',
+        description:
+          'Composed almost entirely of pure water ice with only a tiny fraction of rock, Tethys is scarred by the 450 km Odysseus crater and the 2,000 km canyon Ithaca Chasma.',
+        stats: {
+          diameter: '1,062 km',
+          distance: '294,660 km FROM SATURN',
+          period: '1.89 EARTH DAYS',
+          temp: '-187 °C (MEAN)',
+          eccentricity: '0.0001',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'ITHACA CHASMA RIFT',
+            detail: 'A colossal canyon system 100 km wide and 3 to 5 km deep wrapping three-quarters of the way around Tethys.'
+          },
+          {
+            title: 'ODYSSEUS BASIN',
+            detail: 'A flattened giant impact crater covering nearly two-fifths of the moon’s diameter.'
+          },
+          {
+            title: 'TROJAN COMPANIONS',
+            detail: 'Shares its orbit with two small co-orbital moons, Telesto and Calypso, locked at its L4 and L5 Lagrange points.'
+          }
+        ],
+        layers: [
+          { label: 'SMALL ROCKY CORE', r: 22, fill: '#000000', stroke: '#ff0000' },
+          { label: 'PURE WATER-ICE INTERIOR', r: 76, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'dione',
+        name: 'DIONE',
+        shortName: 'DIONE',
+        category: 'moon',
+        parentId: 'saturn',
+        sector: 'SATURN SATELLITE 04 // TECTONIC ICE MOON',
+        radius: 0.38,
+        moonDistance: 11.1,
+        moonSpeed: 0.031,
+        moonEccentricity: 0.0022,
+        moonInclination: 0.0003,
+        tidallyLocked: true,
+        rotationSpeed: 0.012,
+        tilt: 0.4665,
+        bumpScale: 0.026,
+        textureType: 'icy-grey',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA17213/PIA17213~medium.jpg',
+        fallbackText: 'DIONE+ICE+CLIFFS+CASSINI',
+        imageCaption: 'FIG 06E // BRIGHT TECTONIC ICE SCARPS',
+        description:
+          'A dense icy moon with a substantial silicate rock core, Dione is crossed by bright, towering tectonic ice cliffs hundreds of meters high on its trailing hemisphere.',
+        stats: {
+          diameter: '1,123 km',
+          distance: '377,400 km FROM SATURN',
+          period: '2.74 EARTH DAYS',
+          temp: '-186 °C (MEAN)',
+          eccentricity: '0.0022',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'WISPY ICE CLIFFS (CHASMATA)',
+            detail: 'Fractured bright ice walls created by crustal extension early in Dione’s geological history.'
+          },
+          {
+            title: 'DENSE ROCKY CORE',
+            detail: 'Nearly half of Dione’s mass consists of dense silicate rock beneath its frozen water mantle.'
+          },
+          {
+            title: '2:1 ENCELADUS RESONANCE',
+            detail: 'Maintains Enceladus’s orbital eccentricity, driving Enceladus’s active cryovolcanism.'
+          }
+        ],
+        layers: [
+          { label: 'SILICATE ROCK CORE', r: 44, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'WATER-ICE MANTLE', r: 76, fill: '#000000', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'rhea',
+        name: 'RHEA',
+        shortName: 'RHEA',
+        category: 'moon',
+        parentId: 'saturn',
+        sector: 'SATURN SATELLITE 05 // SECOND-LARGEST SATURN MOON',
+        radius: 0.48,
+        moonDistance: 12.2,
+        moonSpeed: 0.025,
+        moonEccentricity: 0.0013,
+        moonInclination: 0.006,
+        tidallyLocked: true,
+        rotationSpeed: 0.011,
+        tilt: 0.4665,
+        bumpScale: 0.032,
+        textureType: 'icy-grey',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA07763/PIA07763~medium.jpg',
+        fallbackText: 'RHEA+CRATERED+ICE+SPHERE',
+        imageCaption: 'FIG 06F // HEAVILY CRATERED ICY HIGHLANDS',
+        description:
+          'Saturn’s second-largest moon, composed of three-quarters water ice and one-quarter rock. Rhea’s ancient surface is saturated with bright-rayed impact craters.',
+        stats: {
+          diameter: '1,527 km',
+          distance: '527,108 km FROM SATURN',
+          period: '4.52 EARTH DAYS',
+          temp: '-174 °C TO -220 °C',
+          eccentricity: '0.0013',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'INKTOMI RAY CRATER',
+            detail: 'A geologically young impact crater with brilliant white water-ice ejecta rays.'
+          },
+          {
+            title: 'TENUOUS OXYGEN EXOSPHERE',
+            detail: 'Radiolysis of surface water ice by Saturn’s magnetosphere produces a thin oxygen and CO2 exosphere.'
+          },
+          {
+            title: 'HOMOGENEOUS ICE-ROCK MIX',
+            detail: 'Interior gravity measurements indicate a partially mixed ice and rock structure.'
+          }
+        ],
+        layers: [
+          { label: 'ROCK-ICE CORE', r: 42, fill: '#000000', stroke: '#ff0000' },
+          { label: 'CRATERED ICE CRUST', r: 76, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'titan',
+        name: 'TITAN',
+        shortName: 'TITAN',
+        category: 'moon',
+        parentId: 'saturn',
+        sector: 'SATURN SATELLITE 06 // ATMOSPHERIC GIANT MOON',
+        radius: 0.76,
+        moonDistance: 13.8,
+        moonSpeed: 0.018,
+        moonEccentricity: 0.0288,
+        moonInclination: 0.0061,
+        tidallyLocked: true,
+        rotationSpeed: 0.01,
+        tilt: 0.4665,
+        bumpScale: 0.004,
+        atmosphere: { dayColor: [0.96, 0.62, 0.22], sunsetColor: [0.38, 0.62, 0.98], density: 1.15, power: 3.1 },
+        textureType: 'titan',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA20016/PIA20016~medium.jpg',
+        fallbackText: 'TITAN+ORANGE+METHANE+HAZE',
+        imageCaption: 'FIG 06G // GOLDEN NITROGEN-METHANE ATMOSPHERE',
+        description:
+          'Larger than the planet Mercury and the only moon with a dense atmosphere. Shrouded in golden-orange organic haze with a detached blue-violet upper-atmosphere limb, Titan has rain, rivers, and vast seas of liquid methane and ethane.',
+        stats: {
+          diameter: '5,149 km',
+          distance: '1.222M km FROM SATURN',
+          period: '15.95 EARTH DAYS',
+          temp: '-179.5 °C (SURFACE)',
+          eccentricity: '0.0288',
+          obliquity: '0.30°'
+        },
+        subFeatures: [
+          {
+            title: 'KRAKEN & LIGEIA MARE',
+            detail: 'Vast liquid hydrocarbon seas near Titan’s north pole, hundreds of meters deep and mapped by Cassini radar.'
+          },
+          {
+            title: '1.45 BAR NITROGEN ATMOSPHERE',
+            detail: 'Denser than Earth’s air; combined with low gravity, a human wearing wings could fly under muscle power.'
+          },
+          {
+            title: 'PREBIOTIC ORGANIC DUNES',
+            detail: 'Equatorial sand dunes made of complex hydrocarbon grains (tholins) sculpted by methane winds.'
+          }
+        ],
+        layers: [
+          { label: 'HYDROUS SILICATE CORE', r: 34, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'SUBSURFACE WATER OCEAN', r: 56, fill: '#000000', stroke: '#ff0000' },
+          { label: 'ORANGE NITROGEN HAZE', r: 80, fill: 'none', stroke: '#ffffff', dash: '3,2' }
+        ]
+      },
+      {
+        id: 'iapetus',
+        name: 'IAPETUS',
+        shortName: 'IAPETUS',
+        category: 'moon',
+        parentId: 'saturn',
+        sector: 'SATURN SATELLITE 07 // TWO-TONE OUTER MOON',
+        radius: 0.46,
+        moonDistance: 15.8,
+        moonSpeed: 0.011,
+        moonEccentricity: 0.0286,
+        moonInclination: 0.27, // 15.47° inclined outer orbit relative to Saturn's equator!
+        tidallyLocked: true,
+        rotationSpeed: 0.008,
+        tilt: 0.4665,
+        bumpScale: 0.036,
+        textureType: 'iapetus',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA08384/PIA08384~medium.jpg',
+        fallbackText: 'IAPETUS+TWO+TONE+YIN+YANG+MOON',
+        imageCaption: 'FIG 06H // CASSINI REGIO & EQUATORIAL RIDGE',
+        description:
+          'Saturn’s third-largest moon, famous for its dramatic two-tone coloration: its leading hemisphere (Cassini Regio) is pitch-black like coal while its trailing hemisphere shines like fresh snow, bisected by a 20 km high equatorial ridge.',
+        stats: {
+          diameter: '1,469 km',
+          distance: '3.561M km FROM SATURN',
+          period: '79.32 EARTH DAYS',
+          temp: '-143 °C TO -183 °C',
+          eccentricity: '0.0286',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'TWO-TONE ALBEDO DICHOTOMY',
+            detail: 'Dark dust swept from outer moon Phoebe coats the leading hemisphere, absorbing sunlight and driving thermal ice migration.'
+          },
+          {
+            title: '20 KM EQUATORIAL RIDGE',
+            detail: 'A towering mountain chain running right along the equator, giving Iapetus the shape of a walnut.'
+          },
+          {
+            title: '15.47° INCLINED OUTER ORBIT',
+            detail: 'Orbits far outside Saturn’s ring plane at a 15.47° inclination, offering an unobstructed view of Saturn’s rings.'
+          }
+        ],
+        layers: [
+          { label: 'SMALL ROCKY CORE', r: 26, fill: '#000000', stroke: '#ff0000' },
+          { label: 'LOW-DENSITY ICE BODY', r: 76, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+
+      // --- URANUS & ITS 5 MAJOR MOONS ---
+      {
+        id: 'uranus',
+        name: 'URANUS',
+        shortName: 'URANUS',
+        category: 'planet',
+        sector: 'SECTOR 07 // ICE GIANT (28 MOONS // 5 MAJOR)',
+        radius: 2.3,
+        distance: 84,
+        orbitInclination: 0.0135, // 0.77°
+        orbitEccentricity: 0.0457,
+        orbitAscendingNode: 1.292,
+        orbitPeriapsis: 1.688,
+        initialMeanAnomaly: 2.48,
+        oblateness: 0.0229,
+        hasVerticalRing: true,
+        orbitSpeed: 0.0021,
+        rotationSpeed: -0.019,
+        tilt: 1.7064, // 97.77° extreme axial tilt
+        bumpScale: 0.003,
+        atmosphere: { dayColor: [0.55, 0.92, 0.98], sunsetColor: [0.35, 0.72, 0.88], density: 0.72, power: 3.8 },
+        textureType: 'uranus',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA18182/PIA18182~medium.jpg',
+        fallbackText: 'URANUS+VOYAGER+2+ICE+GIANT+SCAN',
+        imageCaption: 'FIG 07 // CYAN-AQUA METHANE HAZE & 97.8° TILT',
+        description:
+          'A pale cyan-aquamarine ice giant composed of hot, dense fluid water, ammonia, and methane ices. Uranus rolls around the Sun tipped onto its side at 97.77°, with its vertical ring system and all 5 major moons orbiting right in its sideways equatorial plane.',
+        stats: {
+          diameter: '50,724 km',
+          distance: '19.191 AU (2.871B km)',
+          period: '84.02 EARTH YEARS',
+          temp: '-195 °C (1 BAR LEVEL)',
+          eccentricity: '0.0457',
+          obliquity: '97.77° (SIDEWAYS)'
+        },
+        subFeatures: [
+          {
+            title: '97.77° EXTREME AXIAL TILT',
+            detail: 'Likely caused by a colossal protoplanetary collision, giving Uranus 42-year-long continuous polar summers and winters.'
+          },
+          {
+            title: 'SUPERIONIC WATER MANTLE',
+            detail: 'Deep mantle pressures compress water and ammonia into an exotic electrically conducting fluid.'
+          },
+          {
+            title: 'COPLANAR SIDEWAYS MOONS',
+            detail: 'Miranda, Ariel, Umbriel, Titania, and Oberon orbit vertically inside Uranus’s tilted equatorial plane.'
+          }
+        ],
+        layers: [
+          { label: 'SILICATE-IRON CORE', r: 22, fill: '#ffffff', stroke: '#ff0000' },
+          { label: 'WATER-AMMONIA-METHANE ICE', r: 60, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'H2/HE/CH4 ATMOSPHERE', r: 78, fill: '#000000', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'miranda',
+        name: 'MIRANDA',
+        shortName: 'MIRANDA',
+        category: 'moon',
+        parentId: 'uranus',
+        sector: 'URANUS SATELLITE 01 // FRACTURED PATCHWORK MOON',
+        radius: 0.25,
+        moonDistance: 4.0,
+        moonSpeed: 0.048,
+        moonEccentricity: 0.0013,
+        moonInclination: 0.073, // 4.22° relative to Uranus's 97.77° equator
+        tidallyLocked: true,
+        rotationSpeed: 0.015,
+        tilt: 1.7064,
+        bumpScale: 0.032,
+        textureType: 'europa',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA18185/PIA18185~medium.jpg',
+        fallbackText: 'MIRANDA+VERONA+RUPES+CLIFF',
+        imageCaption: 'FIG 07B // VERONA RUPES & CHEVRON CORONAE',
+        description:
+          'The innermost and smallest of Uranus’s five round moons, displaying a bizarre patchwork of grooved coronae and Verona Rupes—the tallest known cliff in the Solar System.',
+        stats: {
+          diameter: '471 km',
+          distance: '129,390 km FROM URANUS',
+          period: '1.41 EARTH DAYS',
+          temp: '-213 °C (MEAN)',
+          eccentricity: '0.0013',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'VERONA RUPES (20 KM CLIFF)',
+            detail: 'A sheer vertical fault scarp 20 km high; in Miranda’s low gravity, a falling rock takes 12 minutes to hit bottom.'
+          },
+          {
+            title: 'INVERNESS CORONA',
+            detail: 'Giant chevron-shaped tectonic racetrack grooves driven by ancient tidal heating.'
+          }
+        ],
+        layers: [
+          { label: 'SILICATE CORE', r: 34, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'TECTONIC ICE MANTLE', r: 74, fill: '#000000', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'ariel',
+        name: 'ARIEL',
+        shortName: 'ARIEL',
+        category: 'moon',
+        parentId: 'uranus',
+        sector: 'URANUS SATELLITE 02 // BRIGHTEST URANIAN MOON',
+        radius: 0.36,
+        moonDistance: 4.9,
+        moonSpeed: 0.038,
+        moonEccentricity: 0.0012,
+        moonInclination: 0.004,
+        tidallyLocked: true,
+        rotationSpeed: 0.013,
+        tilt: 1.7064,
+        bumpScale: 0.025,
+        textureType: 'icy-grey',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA01534/PIA01534~medium.jpg',
+        fallbackText: 'ARIEL+GRABEN+VALLEYS+VOYAGER',
+        imageCaption: 'FIG 07C // CRYOVOLCANIC FLOORED RIFT VALLEYS',
+        description:
+          'The brightest and geologically youngest-looking moon of Uranus, crisscrossed by deep interconnected graben fault canyons smoothed by ancient cryovolcanic flows.',
+        stats: {
+          diameter: '1,158 km',
+          distance: '191,020 km FROM URANUS',
+          period: '2.52 EARTH DAYS',
+          temp: '-213 °C (MEAN)',
+          eccentricity: '0.0012',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'KACHINA CHASMATA',
+            detail: 'A vast network of fault-bounded rift valleys stretching over 620 km across Ariel’s icy crust.'
+          },
+          {
+            title: 'AMMONIA-ICE FLOWS',
+            detail: 'Smooth valley floors formed when warm ammonia-water slush resurfaced the canyon bottoms.'
+          }
+        ],
+        layers: [
+          { label: 'ROCKY CORE', r: 44, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'WATER-ICE MANTLE', r: 76, fill: '#000000', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'umbriel',
+        name: 'UMBRIEL',
+        shortName: 'UMBRIEL',
+        category: 'moon',
+        parentId: 'uranus',
+        sector: 'URANUS SATELLITE 03 // DARK ANCIENT MOON',
+        radius: 0.37,
+        moonDistance: 5.8,
+        moonSpeed: 0.03,
+        moonEccentricity: 0.0039,
+        moonInclination: 0.002,
+        tidallyLocked: true,
+        rotationSpeed: 0.012,
+        tilt: 1.7064,
+        bumpScale: 0.03,
+        textureType: 'umbriel',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA00040/PIA00040~medium.jpg',
+        fallbackText: 'UMBRIEL+WUNDA+BRIGHT+RING',
+        imageCaption: 'FIG 07D // DARK CARBONACEOUS CRUST & WUNDA',
+        description:
+          'The darkest of Uranus’s major moons, reflecting half as much light as Ariel. Its ancient cratered surface is punctuated by Wunda, a mysterious bright ring of pure ice.',
+        stats: {
+          diameter: '1,169 km',
+          distance: '266,000 km FROM URANUS',
+          period: '4.14 EARTH DAYS',
+          temp: '-198 °C (MEAN)',
+          eccentricity: '0.0039',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'WUNDA FLUORESCENT RING',
+            detail: 'A 131 km wide ring of bright frozen CO2/water ice standing out starkly against Umbriel’s dark terrain.'
+          },
+          {
+            title: 'ANCIENT UNMODIFIED CRUST',
+            detail: 'Shows virtually no sign of recent tectonic resurfacing since the early Solar System.'
+          }
+        ],
+        layers: [
+          { label: 'ROCK-ICE CORE', r: 46, fill: '#000000', stroke: '#ff0000' },
+          { label: 'DARKENED ICE CRUST', r: 76, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'titania',
+        name: 'TITANIA',
+        shortName: 'TITANIA',
+        category: 'moon',
+        parentId: 'uranus',
+        sector: 'URANUS SATELLITE 04 // LARGEST URANIAN MOON',
+        radius: 0.48,
+        moonDistance: 6.9,
+        moonSpeed: 0.022,
+        moonEccentricity: 0.0011,
+        moonInclination: 0.006,
+        tidallyLocked: true,
+        rotationSpeed: 0.011,
+        tilt: 1.7064,
+        bumpScale: 0.03,
+        textureType: 'tethys',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA00039/PIA00039~medium.jpg',
+        fallbackText: 'TITANIA+MESSINA+CHASMA+SCAN',
+        imageCaption: 'FIG 07E // MESSINA CHASMA & GERTRUDE BASIN',
+        description:
+          'The largest moon of Uranus and eighth-largest in the Solar System. Titania features enormous fault canyons—such as the 1,500 km Messina Chasma—carved when its interior expanded and froze.',
+        stats: {
+          diameter: '1,578 km',
+          distance: '435,910 km FROM URANUS',
+          period: '8.71 EARTH DAYS',
+          temp: '-203 °C (MEAN)',
+          eccentricity: '0.0011',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'MESSINA CHASMA',
+            detail: 'A monumental tectonic canyon stretching nearly 1,500 km from the equator almost to the south pole.'
+          },
+          {
+            title: 'SEASONAL CO2 ATMOSPHERE',
+            detail: 'Possesses a tenuous seasonal carbon dioxide exosphere during Uranian summer.'
+          }
+        ],
+        layers: [
+          { label: 'SILICATE CORE', r: 46, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'CRYSTALLINE ICE MANTLE', r: 76, fill: '#000000', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'oberon',
+        name: 'OBERON',
+        shortName: 'OBERON',
+        category: 'moon',
+        parentId: 'uranus',
+        sector: 'URANUS SATELLITE 05 // OUTERMOST URANIAN MOON',
+        radius: 0.46,
+        moonDistance: 8.1,
+        moonSpeed: 0.016,
+        moonEccentricity: 0.0014,
+        moonInclination: 0.001,
+        tidallyLocked: true,
+        rotationSpeed: 0.01,
+        tilt: 1.7064,
+        bumpScale: 0.032,
+        textureType: 'callisto',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA00034/PIA00034~medium.jpg',
+        fallbackText: 'OBERON+HAMLET+CRATER+VOYAGER',
+        imageCaption: 'FIG 07F // DARK-FLOORED IMPACT CRATERS',
+        description:
+          'The outermost and second-largest moon of Uranus. Oberon’s reddish, heavily cratered icy crust features dark carbonaceous material pooling on the floors of its largest craters.',
+        stats: {
+          diameter: '1,523 km',
+          distance: '583,520 km FROM URANUS',
+          period: '13.46 EARTH DAYS',
+          temp: '-198 °C (MEAN)',
+          eccentricity: '0.0014',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'HAMLET & OTHELLO CRATERS',
+            detail: 'Major impact basins whose floors are coated in dark, carbon-rich cryovolcanic deposits.'
+          },
+          {
+            title: '11 KM LIMB MOUNTAIN',
+            detail: 'A towering central peak rising 11 km above Oberon’s limb captured during Voyager 2’s 1986 flyby.'
+          }
+        ],
+        layers: [
+          { label: 'ROCKY CORE', r: 46, fill: '#000000', stroke: '#ff0000' },
+          { label: 'ICE-ROCK MANTLE', r: 76, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+
+      // --- NEPTUNE & ITS 2 MAJOR MOONS ---
+      {
+        id: 'neptune',
+        name: 'NEPTUNE',
+        shortName: 'NEPTUNE',
+        category: 'planet',
+        sector: 'SECTOR 08 // OUTER ICE GIANT (16 MOONS // 2 MAJOR)',
+        radius: 2.25,
+        distance: 98,
+        orbitInclination: 0.0309, // 1.77°
+        orbitEccentricity: 0.0113,
+        orbitAscendingNode: 2.30,
+        orbitPeriapsis: 4.636,
+        initialMeanAnomaly: 4.47,
+        oblateness: 0.0171,
+        hasFaintRings: true,
+        orbitSpeed: 0.0016,
+        rotationSpeed: 0.02,
+        tilt: 0.4943, // 28.32°
+        bumpScale: 0.005,
+        atmosphere: { dayColor: [0.22, 0.52, 1.0], sunsetColor: [0.42, 0.72, 1.0], density: 0.85, power: 3.6 },
+        textureType: 'neptune',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA01492/PIA01492~medium.jpg',
+        fallbackText: 'NEPTUNE+VOYAGER+2+AZURE+ATMOSPHERE',
+        imageCaption: 'FIG 08 // COBALT ATMOSPHERE & SUPERSONIC WINDS',
+        description:
+          'The outermost major planet, orbiting 30 times farther from the Sun than Earth. Its deep azure-cobalt methane atmosphere hosts white high-altitude cirrus streaks and the fastest winds in the Solar System.',
+        stats: {
+          diameter: '49,244 km',
+          distance: '30.069 AU (4.498B km)',
+          period: '164.79 EARTH YEARS',
+          temp: '-200 °C (1 BAR LEVEL)',
+          eccentricity: '0.0113',
+          obliquity: '28.32°'
+        },
+        subFeatures: [
+          {
+            title: '2,100 KM/H SUPERSONIC WINDS',
+            detail: 'Atmospheric bands whip around Neptune faster than the speed of sound, powered by internal thermal radiation.'
+          },
+          {
+            title: 'CAPTURED MOON TRITON',
+            detail: 'Neptune’s largest moon orbits backwards (retrograde at 156.8°) and erupts nitrogen geysers—a captured Kuiper Belt object.'
+          },
+          {
+            title: 'MATHEMATICAL DISCOVERY',
+            detail: 'Neptune was the first planet located through mathematical predictions of orbital perturbations in 1846.'
+          }
+        ],
+        layers: [
+          { label: 'ROCKY CORE', r: 24, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'IONIC ICE MANTLE', r: 62, fill: '#000000', stroke: '#ff0000' },
+          { label: 'SUPERSONIC ATMOSPHERE', r: 78, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'proteus',
+        name: 'PROTEUS',
+        shortName: 'PROTEUS',
+        category: 'moon',
+        parentId: 'neptune',
+        sector: 'NEPTUNE SATELLITE 01 // INNER IRREGULAR MOON',
+        radius: 0.25,
+        moonDistance: 3.6,
+        moonSpeed: 0.046,
+        moonEccentricity: 0.0005,
+        moonInclination: 0.009,
+        tidallyLocked: true,
+        rotationSpeed: 0.015,
+        tilt: 0.4943,
+        irregular: true,
+        bumpScale: 0.03,
+        textureType: 'dark-rock',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA00062/PIA00062~medium.jpg',
+        fallbackText: 'PROTEUS+NEPTUNE+INNER+MOON',
+        imageCaption: 'FIG 08B // POLYHEDRAL SOOT-DARK MOON PROTEUS',
+        description:
+          'Neptune’s largest inner moon and one of the largest non-spherical bodies in the Solar System—right at the mass threshold where gravity pulls rock into a sphere.',
+        stats: {
+          diameter: '420 km (440×416×404 km)',
+          distance: '117,647 km FROM NEPTUNE',
+          period: '26.93 HOURS',
+          temp: '-222 °C (MEAN)',
+          eccentricity: '0.0005',
+          obliquity: '0.00° (LOCKED)'
+        },
+        subFeatures: [
+          {
+            title: 'PHAROS IMPACT CRATER',
+            detail: 'A 255 km wide depression covering more than half the diameter of Proteus.'
+          },
+          {
+            title: 'ULTRA-DARK ALBEDO',
+            detail: 'Reflects only 6% of incoming sunlight—as dark as soot—and escaped detection until Voyager 2’s 1989 flyby.'
+          }
+        ],
+        layers: [
+          { label: 'ICE-ROCK INTERIOR', r: 54, fill: '#000000', stroke: '#ff0000' },
+          { label: 'SOOT-DARK REGOLITH', r: 74, fill: 'none', stroke: '#ffffff' }
+        ]
+      },
+      {
+        id: 'triton',
+        name: 'TRITON',
+        shortName: 'TRITON',
+        category: 'moon',
+        parentId: 'neptune',
+        sector: 'NEPTUNE SATELLITE 02 // RETROGRADE KUIPER MOON',
+        radius: 0.62,
+        moonDistance: 5.5,
+        moonSpeed: -0.026, // Retrograde orbit!
+        moonEccentricity: 0.000016, // Most circular orbit known in the Solar System!
+        moonInclination: 0.404, // 23.15° retrograde inclination to Neptune's equator (156.85° total)
+        tidallyLocked: true,
+        rotationSpeed: -0.012,
+        tilt: 0.4943,
+        bumpScale: 0.022,
+        atmosphere: { dayColor: [0.78, 0.86, 1.0], sunsetColor: [0.95, 0.72, 0.72], density: 0.36, power: 4.4 },
+        textureType: 'triton',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA00317/PIA00317~medium.jpg',
+        fallbackText: 'TRITON+NITROGEN+GEYSERS+VOYAGER',
+        imageCaption: 'FIG 08C // PINKISH NITROGEN ICE & CANTALOUPE TERRAIN',
+        description:
+          'Neptune’s giant moon and the only large moon in the Solar System with a retrograde orbit. Captured from the Kuiper Belt into a near-perfect circular orbit (e = 0.000016), Triton boasts active nitrogen geysers and pinkish frozen nitrogen plains.',
+        stats: {
+          diameter: '2,707 km',
+          distance: '354,759 km FROM NEPTUNE',
+          period: '5.88 DAYS (RETROGRADE)',
+          temp: '-235 °C (COLDEST MEASURED)',
+          eccentricity: '0.000016 (NEAR-ZERO)',
+          obliquity: '156.85° (RETROGRADE)'
+        },
+        subFeatures: [
+          {
+            title: 'ACTIVE NITROGEN GEYSERS',
+            detail: 'Solar heating sublimates subsurface nitrogen ice, blasting dark soot plumes 8 km high into Triton’s thin atmosphere.'
+          },
+          {
+            title: 'RETROGRADE CAPTURE ORIGIN',
+            detail: 'Orbits opposite Neptune’s rotation, proving Triton was once an independent dwarf planet like Pluto.'
+          },
+          {
+            title: 'CANTALOUPE TERRAIN',
+            detail: 'Dimpled, wrinkled icy ridges formed by diapirism—blobs of warm ice rising through colder layers.'
+          }
+        ],
+        layers: [
+          { label: 'LARGE ROCK-METAL CORE', r: 48, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'WATER-ICE MANTLE', r: 68, fill: '#000000', stroke: '#ffffff' },
+          { label: 'FROZEN NITROGEN CRUST', r: 78, fill: 'none', stroke: '#ff0000' }
+        ]
+      },
+
+      // --- PLUTO & CHARON (KUIPER BELT BINARY SYSTEM) ---
+      {
+        id: 'pluto',
+        name: 'PLUTO',
+        shortName: 'PLUTO',
+        category: 'planet',
+        sector: 'SECTOR 09 // KUIPER BELT DWARF PLANET (5 MOONS)',
+        radius: 0.72,
+        distance: 112,
+        orbitInclination: 0.2985, // 17.1° true Kuiper Belt inclination
+        orbitEccentricity: 0.2488, // True eccentric Kuiper Belt orbit!
+        orbitAscendingNode: 1.925,
+        orbitPeriapsis: 1.986,
+        initialMeanAnomaly: 0.25,
+        orbitSpeed: 0.0011,
+        rotationSpeed: -0.008,
+        tilt: 2.1385, // 122.53°
+        bumpScale: 0.028,
+        atmosphere: { dayColor: [0.65, 0.82, 1.0], sunsetColor: [0.85, 0.65, 0.55], density: 0.35, power: 4.5 },
+        textureType: 'pluto',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA19952/PIA19952~medium.jpg',
+        fallbackText: 'PLUTO+TOMBAUGH+REGIO+HEART',
+        imageCaption: 'FIG 09 // NEW HORIZONS TOMBAUGH REGIO HEART GLACIER',
+        description:
+          'The largest known dwarf planet in the Kuiper Belt, orbiting on an inclined (17.1°) and eccentric (e = 0.2488) path. New Horizons revealed towering water-ice mountains, Cthulhu Macula, and Sputnik Planitia—a convecting heart-shaped glacier mutually locked facing Charon.',
+        stats: {
+          diameter: '2,377 km',
+          distance: '39.482 AU (5.906B km)',
+          period: '247.94 EARTH YEARS',
+          temp: '-229 °C (MEAN)',
+          eccentricity: '0.2488',
+          obliquity: '122.53°'
+        },
+        subFeatures: [
+          {
+            title: 'SPUTNIK PLANITIA (THE HEART)',
+            detail: 'A 1,000 km wide basin filled with polygonal convection cells of soft, flowing nitrogen and carbon monoxide ice.'
+          },
+          {
+            title: 'NORGAY MONTES WATER PEAKS',
+            detail: 'Jagged mountains made of bedrock-hard water ice rising 3.5 km above Pluto’s frozen plains.'
+          },
+          {
+            title: 'BINARY BARICENTER WITH CHARON',
+            detail: 'Pluto and Charon orbit a shared center of gravity located in empty space 2,100 km above Pluto’s surface.'
+          }
+        ],
+        layers: [
+          { label: 'ROCKY CORE', r: 46, fill: '#ff0000', stroke: '#ffffff' },
+          { label: 'WATER-ICE MANTLE', r: 68, fill: '#000000', stroke: '#ffffff' },
+          { label: 'NITROGEN-METHANE ICE', r: 78, fill: 'none', stroke: '#ff0000' }
+        ]
+      },
+      {
+        id: 'charon',
+        name: 'CHARON',
+        shortName: 'CHARON',
+        category: 'moon',
+        parentId: 'pluto',
+        sector: 'PLUTO SATELLITE 01 // BINARY COMPANION MOON',
+        radius: 0.38,
+        moonDistance: 2.3,
+        moonSpeed: 0.028,
+        moonEccentricity: 0.0002,
+        moonInclination: 0.0014,
+        tidallyLocked: true,
+        rotationSpeed: 0.008,
+        tilt: 2.1385,
+        bumpScale: 0.03,
+        textureType: 'charon',
+        imageUrl: 'https://images-assets.nasa.gov/image/PIA19968/PIA19968~medium.jpg',
+        fallbackText: 'CHARON+MORDOR+MACULA+SCAN',
+        imageCaption: 'FIG 09B // MORDOR MACULA & SERENITY CHASMA',
+        description:
+          'Pluto’s giant companion moon—half the diameter of Pluto itself. Charon and Pluto are mutually tidally locked around their shared barycenter, with Charon’s dark reddish Mordor Macula polar cap crowning its north pole.',
+        stats: {
+          diameter: '1,212 km',
+          distance: '19,591 km FROM PLUTO',
+          period: '6.387 EARTH DAYS',
+          temp: '-220 °C (MEAN)',
+          eccentricity: '0.0002',
+          obliquity: '0.00° (MUTUAL LOCK)'
+        },
+        subFeatures: [
+          {
+            title: 'MORDOR MACULA DARK POLE',
+            detail: 'Methane gas escaping from Pluto freezes onto Charon’s winter pole and is converted by UV light into dark red tholins.'
+          },
+          {
+            title: 'SERENITY CHASMA CANYON',
+            detail: 'A dramatic tectonic belt 1,800 km long and up to 7.5 km deep—four times longer than Earth’s Grand Canyon.'
+          },
+          {
+            title: 'MUTUAL TIDAL LOCK',
+            detail: 'Pluto and Charon always show the exact same face to one another.'
+          }
+        ],
+        layers: [
+          { label: 'ROCKY CORE', r: 42, fill: '#000000', stroke: '#ff0000' },
+          { label: 'CRYSTALLINE WATER ICE', r: 76, fill: 'none', stroke: '#ffffff' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. KEPLERIAN ORBITAL MECHANICS & 3D SPHERICAL TOPOGRAPHY ENGINE
+    // =========================================================================
+
+    /**
+     * Solves Kepler's Equation M = E - e * sin(E) via Newton-Raphson iteration
+     * and returns the true 3D orbital offset vector in heliocentric / planetocentric space.
+     */
+    function solveKeplerOffset(meanAnomaly, a, e, inc, ascendingNode = 0, periapsis = 0) {
+      let E = meanAnomaly;
+      for (let iter = 0; iter < 5; iter++) {
+        E = E - (E - e * Math.sin(E) - meanAnomaly) / (1 - e * Math.cos(E));
+      }
+      const cosE = Math.cos(E);
+      const sinE = Math.sin(E);
+      const sqrtOneMinusESq = Math.sqrt(Math.max(0, 1 - e * e));
+
+      // Orbital plane coordinates (focus at origin 0,0,0)
+      const xOrb = a * (cosE - e);
+      const zOrb = a * sqrtOneMinusESq * sinE;
+
+      // Rotate by argument of periapsis (omega)
+      const cosW = Math.cos(periapsis);
+      const sinW = Math.sin(periapsis);
+      const x1 = xOrb * cosW - zOrb * sinW;
+      const z1 = xOrb * sinW + zOrb * cosW;
+
+      // Incline by orbital inclination (i)
+      const y2 = z1 * Math.sin(inc);
+      const z2 = z1 * Math.cos(inc);
+
+      // Rotate by longitude of ascending node (Omega)
+      const cosO = Math.cos(ascendingNode);
+      const sinO = Math.sin(ascendingNode);
+      const x3 = x1 * cosO - z2 * sinO;
+      const z3 = x1 * sinO + z2 * cosO;
+
+      return new THREE.Vector3(x3, y2, z3);
+    }
+
+    const materialMapsCache = {};
+
+    // Fast deterministic 3D value noise & FBM so spherical textures have ZERO pole pinching or seams
+    function hash3D(ix, iy, iz) {
+      let n = ix * 374761393 + iy * 668265263 + iz * 2147483647;
+      n = (n ^ (n >> 13)) * 1274126177;
+      return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+    }
+
+    function noise3D(x, y, z) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const iz = Math.floor(z);
+      const fx = x - ix;
+      const fy = y - iy;
+      const fz = z - iz;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uy = fy * fy * (3 - 2 * fy);
+      const uz = fz * fz * (3 - 2 * fz);
+
+      const c000 = hash3D(ix, iy, iz);
+      const c100 = hash3D(ix + 1, iy, iz);
+      const c010 = hash3D(ix, iy + 1, iz);
+      const c110 = hash3D(ix + 1, iy + 1, iz);
+      const c001 = hash3D(ix, iy, iz + 1);
+      const c101 = hash3D(ix + 1, iy, iz + 1);
+      const c011 = hash3D(ix, iy + 1, iz + 1);
+      const c111 = hash3D(ix + 1, iy + 1, iz + 1);
+
+      const x00 = c000 + (c100 - c000) * ux;
+      const x10 = c010 + (c110 - c010) * ux;
+      const x01 = c001 + (c101 - c001) * ux;
+      const x11 = c011 + (c111 - c011) * ux;
+
+      const y0 = x00 + (x10 - x00) * uy;
+      const y1 = x01 + (x11 - x01) * uy;
+
+      return y0 + (y1 - y0) * uz;
+    }
+
+    function fbm3D(x, y, z, octaves = 5) {
+      let val = 0;
+      let amp = 0.5;
+      let freq = 1.0;
+      for (let i = 0; i < octaves; i++) {
+        val += amp * noise3D(x * freq, y * freq, z * freq);
+        freq *= 2.04;
+        amp *= 0.5;
+      }
+      return val;
+    }
+
+    function clampByte(v) {
+      return v < 0 ? 0 : v > 255 ? 255 : v | 0;
+    }
+
+    function mixColor(c1, c2, t) {
+      const k = t < 0 ? 0 : t > 1 ? 1 : t;
+      return [
+        c1[0] + (c2[0] - c1[0]) * k,
+        c1[1] + (c2[1] - c1[1]) * k,
+        c1[2] + (c2[2] - c1[2]) * k
+      ];
+    }
+
+    // Pre-generate deterministic 3D unit vectors for impact craters per seed
+    const craterSetCache = {};
+    function get3DCraters(seed, count) {
+      const key = `${seed}_${count}`;
+      if (craterSetCache[key]) return craterSetCache[key];
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const u = hash3D(i, seed, 11);
+        const v = hash3D(i, seed, 29);
+        const theta = u * Math.PI * 2;
+        const cosP = 2 * v - 1;
+        const sinP = Math.sqrt(Math.max(0, 1 - cosP * cosP));
+        const rad = 0.025 + Math.pow(hash3D(i, seed, 47), 2.4) * 0.22;
+        list.push({
+          x: sinP * Math.cos(theta),
+          y: cosP,
+          z: sinP * Math.sin(theta),
+          r: rad,
+          hasRays: i < count * 0.14
+        });
+      }
+      craterSetCache[key] = list;
+      return list;
+    }
+
+    function evaluateCraterField(nx, ny, nz, craters) {
+      let elev = 0;
+      let rayGlow = 0;
+      for (let i = 0; i < craters.length; i++) {
+        const c = craters[i];
+        const dot = nx * c.x + ny * c.y + nz * c.z;
+        const minDot = 1.0 - c.r * c.r * 0.5;
+        if (dot > minDot - c.r * 0.45) {
+          const dist = Math.acos(Math.min(1, Math.max(-1, dot)));
+          const normD = dist / c.r;
+          if (normD < 1.0) {
+            // Bowl floor + raised rim + central rebound peak
+            const bowl = (normD * normD - 0.85) * 0.55;
+            const centralPeak = normD < 0.22 ? (0.22 - normD) * 1.1 : 0;
+            elev += bowl + centralPeak;
+          } else if (normD < 1.28) {
+            const rimT = 1.0 - (normD - 1.0) / 0.28;
+            elev += rimT * rimT * 0.34;
+          } else if (c.hasRays && normD < 3.4) {
+            const rayFade = 1.0 - (normD - 1.28) / 2.12;
+            const azimuth = Math.atan2(ny - c.y, nx - c.x);
+            const streak = Math.pow(Math.max(0, Math.sin(azimuth * 11.0 + i * 3.1)), 4.0);
+            rayGlow = Math.max(rayGlow, rayFade * streak * 0.65);
+          }
+        }
+      }
+      return { elev, rayGlow };
+    }
+
+    /**
+     * Synthesizes seamless 3D spherical Albedo, Elevation Bump, and Roughness maps
+     * for any planet or moon in SOLAR_BODIES.
+     */
+    function generateBodyMaps(type) {
+      if (materialMapsCache[type]) return materialMapsCache[type];
+
+      const isHighResEarth = type === 'earth' || type === 'earth-clouds' || type === 'earth-cities';
+      const texW = isHighResEarth ? 1024 : 640;
+      const texH = isHighResEarth ? 512 : 320;
+      const w = texW;
+      const h = texH;
+
+      const albedoCanvas = document.createElement('canvas');
+      albedoCanvas.width = texW;
+      albedoCanvas.height = texH;
+      const albedoCtx = albedoCanvas.getContext('2d');
+      const albedoImg = albedoCtx.createImageData(texW, texH);
+      const aData = albedoImg.data;
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = texW;
+      bumpCanvas.height = texH;
+      const bumpCtx = bumpCanvas.getContext('2d');
+      const bumpImg = bumpCtx.createImageData(texW, texH);
+      const bData = bumpImg.data;
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = texW;
+      roughCanvas.height = texH;
+      const roughCtx = roughCanvas.getContext('2d');
+      const roughImg = roughCtx.createImageData(texW, texH);
+      const rData = roughImg.data;
+
+      // Precompute trigonometric tables so 3D normal reconstruction needs zero trig in inner loop
+      const sinTheta = new Float32Array(texW);
+      const cosTheta = new Float32Array(texW);
+      for (let x = 0; x < texW; x++) {
+        const theta = (x / texW) * Math.PI * 2;
+        sinTheta[x] = Math.sin(theta);
+        cosTheta[x] = Math.cos(theta);
+      }
+
+      const sinPhi = new Float32Array(texH);
+      const cosPhi = new Float32Array(texH);
+      for (let y = 0; y < texH; y++) {
+        const phi = ((y + 0.5) / texH) * Math.PI;
+        sinPhi[y] = Math.sin(phi);
+        cosPhi[y] = Math.cos(phi);
+      }
+
+      // Precompute crater fields for cratered bodies
+      const craterCounts = {
+        mercury: 95,
+        luna: 85,
+        mars: 45,
+        phobos: 55,
+        'tan-rock': 40,
+        'dark-rock': 65,
+        callisto: 110,
+        mimas: 65,
+        tethys: 60,
+        'icy-grey': 65,
+        umbriel: 70,
+        iapetus: 60,
+        charon: 55
+      };
+      const craters = craterCounts[type] ? get3DCraters(type.length * 17 + 5, craterCounts[type]) : null;
+
+      // Authentic Near-Side Lunar Basaltic Maria (+X Prime Meridian facing Earth)
+      const lunarMaria = [
+        { x: 0.72, y: 0.44, z: 0.53, r: 0.28 },  // Mare Imbrium
+        { x: 0.68, y: 0.14, z: 0.72, r: 0.34 },  // Oceanus Procellarum
+        { x: 0.89, y: 0.38, z: -0.26, r: 0.20 }, // Mare Serenitatis
+        { x: 0.86, y: 0.14, z: -0.49, r: 0.22 }, // Mare Tranquillitatis
+        { x: 0.64, y: 0.28, z: -0.72, r: 0.14 }, // Mare Crisium
+        { x: 0.74, y: -0.10, z: -0.66, r: 0.21 }, // Mare Foecunditatis
+        { x: 0.91, y: -0.32, z: 0.26, r: 0.22 }, // Mare Nubium
+        { x: 0.76, y: -0.36, z: 0.54, r: 0.16 }, // Mare Humorum
+        { x: 0.62, y: 0.76, z: 0.18, r: 0.18 }   // Mare Frigoris
+      ];
+
+      // Exact Real-World Cartographic Masks for Earth (1024x512 Blue Marble Geography)
+      let earthLandData = null;
+      let earthBiomeData = null;
+      let earthCityData = null;
+
+      if (isHighResEarth) {
+        const lonToX = (lon) => ((lon + 180) / 360) * texW;
+        const latToY = (lat) => ((90 - lat) / 180) * texH;
+
+        const drawPoly = (ctx, coords, fillStyle) => {
+          ctx.fillStyle = fillStyle;
+          ctx.beginPath();
+          coords.forEach(([lon, lat], idx) => {
+            const px = lonToX(lon);
+            const py = latToY(lat);
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.closePath();
+          ctx.fill();
+        };
+
+        // 1. Real-World Continents & Islands Mask (for exact coastlines + continental shelves)
+        const landCanvas = document.createElement('canvas');
+        landCanvas.width = texW;
+        landCanvas.height = texH;
+        const lCtx = landCanvas.getContext('2d');
+        lCtx.fillStyle = '#000000';
+        lCtx.fillRect(0, 0, texW, texH);
+
+        const WORLD_POLYGONS = [
+          // North America (Alaska, Baja, Mexico, Central America, Florida, Hudson Bay)
+          [[-168,66],[-162,60],[-152,60],[-137,58],[-125,49],[-124,40],[-117,32],[-114,31],[-110,23],[-113,27],[-115,31],[-106,22],[-95,16],[-84,9],[-78,8],[-83,15],[-88,18],[-87,21],[-90,21],[-96,19],[-97,26],[-90,29],[-83,29],[-81,25],[-80,27],[-81,31],[-75,35],[-74,40.5],[-70,42],[-66,45],[-60,46],[-65,49],[-56,52],[-64,60],[-78,62],[-79,53],[-92,57],[-94,65],[-85,70],[-110,70],[-135,69],[-156,71]],
+          // Canadian Arctic Archipelago, Newfoundland & Caribbean
+          [[-85,73],[-65,72],[-62,65],[-72,63],[-78,68]], // Baffin Island
+          [[-118,73],[-102,73],[-102,69],[-117,69]], // Victoria Island
+          [[-88,82],[-64,82],[-76,76],[-88,77]], // Ellesmere Island
+          [[-59,51],[-53,47],[-59,47]], // Newfoundland
+          [[-85,22],[-79,22.5],[-74,20],[-78,20],[-84,21.5]], // Cuba
+          [[-74,19.8],[-68.5,18.5],[-72,18],[-74.5,18.5]], // Hispaniola
+          [[-78.5,18.4],[-76.2,18],[-77.8,17.7]], // Jamaica
+          [[-67.2,18.5],[-65.6,18.4],[-66.5,18.0]], // Puerto Rico
+          [[-128,50.5],[-123.5,48.5],[-126,49.5]], // Vancouver Island
+          // Greenland & Iceland
+          [[-44,60],[-52,64],[-54,70],[-68,76],[-62,81],[-32,83],[-20,77],[-22,70],[-36,65]],
+          [[-24,64],[-22,66.2],[-13.5,66],[-14,63.8]],
+          // South America
+          [[-78,8],[-75,11],[-71,12],[-62,10],[-50,1],[-42,-3],[-35,-6],[-38,-13],[-41,-22],[-48,-26],[-53,-33],[-58,-38],[-65,-42],[-67,-50],[-68,-55],[-74,-53],[-75,-45],[-72,-33],[-70,-18],[-77,-12],[-81,-5],[-79,1]],
+          [[-61,-51.3],[-58,-51.5],[-59.5,-52.2]], // Falkland Islands
+          // Europe & Scandinavia
+          [[-9,37],[-9,43],[-2,43.5],[-4.5,48],[2,51],[8,54],[9,57],[11,55],[15,54],[20,55],[24,59],[28,60],[22,64],[25,66],[19,63],[18,59],[13,56],[10,59],[5,60],[14,68],[28,71],[40,67],[44,66],[60,68],[60,50],[48,46],[39,45],[34,45],[30,46],[28,41],[23,37],[20,40],[14,45],[18,40],[15.5,38],[12,42],[9,44],[3,43],[0,39],[-5.5,36]],
+          // British Isles & Mediterranean Islands
+          [[-5.5,50],[1.5,51.2],[0,53.5],[-3,56],[-5,58.5],[-6,55],[-4.5,52]], // Great Britain
+          [[-10.2,51.6],[-6,52.2],[-6,55.2],[-9.5,54.5]], // Ireland
+          [[12.5,38],[15.5,38.2],[15,36.7]], // Sicily
+          [[8.3,41],[9.7,41],[9.5,39],[8.4,39]], // Sardinia
+          [[8.6,42.8],[9.5,42.8],[9.3,41.4]], // Corsica
+          [[23.6,35.5],[26.3,35.3],[25,35]], // Crete
+          [[52,71],[66,76.5],[68,75],[55,70.5]], // Novaya Zemlya
+          // Africa & Madagascar
+          [[-6,35.8],[3,36.8],[10,37],[11,33],[20,32],[25,31.5],[32,31.5],[34,28],[38,20],[43,12],[51,11.8],[45,2],[40,-5],[40,-15],[35,-24],[28,-33],[18.5,-34.5],[15,-26],[12,-16],[12,-5],[9,4],[3,6],[-8,4.5],[-17,14.7],[-16,21],[-11,28]],
+          [[49.2,-12.2],[50.3,-16],[47,-25],[43.8,-25],[44,-16]], // Madagascar
+          // Asia (Anatolia, Arabia, Siberia, Kamchatka, India, SE Asia, Korea)
+          [[27,41],[36,42],[41,41.5],[49,40],[53,37],[51,46],[60,50],[60,68],[72,72],[104,77],[140,73],[170,69],[179,66],[162,59],[156,51],[160,56],[142,59],[135,54],[140,51],[131,43],[129,35],[126,37],[124,40],[118,39],[122,37],[121,31],[119,25],[114,22.5],[108,21.5],[109,12],[104,9],[100,13],[103,1.3],[99,8],[97,16],[92,22],[88,22],[85,19],[80,13],[77.5,8.1],[73,19],[69,22],[67,25],[57,25],[48,30],[51,24],[56,26],[59,22],[53,16],[44,13],[39,21],[35,29],[35.5,33],[36,36.5],[27,37]],
+          // Asian & Maritime SE Asia Islands (Sri Lanka, Sumatra, Java, Borneo, Sulawesi, Philippines, Taiwan, Japan)
+          [[80,9.6],[81.8,7.5],[80.5,6],[79.8,7.8]], // Sri Lanka
+          [[95.5,5.5],[105.8,-5.8],[103.5,-6],[95.2,3.5]], // Sumatra
+          [[105.5,-6.1],[114.4,-7.8],[114,-8.6],[106,-7.2]], // Java
+          [[109,1.8],[117.5,6.8],[118.8,1.5],[115.5,-3.8],[110.5,-3.2]], // Borneo
+          [[119,1.2],[125,1.5],[122.5,-4.5],[119.5,-5.2]], // Sulawesi
+          [[120,18.2],[122.5,18],[124,13],[120.5,14.2]], // Luzon
+          [[122,8.5],[126.4,8.8],[125.5,5.6],[122,6.8]], // Mindanao
+          [[120.2,25.1],[121.9,25],[120.8,22],[120.1,23.2]], // Taiwan
+          [[130.5,31.5],[136,34],[140.8,36],[141.5,41],[139.5,40.5],[136.5,36.5],[131,34]], // Honshu & Kyushu
+          [[140.2,42.2],[145.3,43.3],[141.8,45.3],[140.2,43.5]], // Hokkaido
+          [[142,54],[143.5,46.5],[141.8,46.5],[141.8,53]], // Sakhalin
+          // Australia, Tasmania, New Guinea & New Zealand
+          [[114,-22],[122,-17],[129,-14],[136,-12],[136,-15],[141,-17],[142.5,-11],[146,-19],[153,-27],[150,-37],[144,-38.5],[138,-35],[131,-31.5],[115,-34]],
+          [[145,-41],[148.2,-41.2],[147,-43.5],[145.3,-43]], // Tasmania
+          [[131,-1.5],[141,-2.6],[150.5,-10.2],[147,-9.5],[141,-8.5],[135,-4.5]], // New Guinea
+          [[172.8,-34.5],[178.3,-37.7],[175.2,-41.4],[174,-39.2]], // NZ North Island
+          [[172.5,-40.8],[174,-41.8],[168.5,-46.5],[166.6,-45.8]], // NZ South Island
+          // Antarctica
+          [[-180,-76],[-155,-77],[-130,-74],[-95,-72],[-64,-65],[-57,-63],[-60,-74],[-30,-77],[0,-70],[45,-68],[90,-66.5],[135,-66.5],[168,-71],[165,-78],[180,-78],[180,-90],[-180,-90]]
+        ];
+
+        WORLD_POLYGONS.forEach((poly) => drawPoly(lCtx, poly, '#ffffff'));
+
+        // Carve out Great Lakes & Caspian/Aral Seas for crisp inland water fidelity
+        drawPoly(lCtx, [[-92,47.5],[-85,48.5],[-76.5,44],[-79,42.5],[-83,42],[-87.5,42],[-87.5,45.5]], '#000000'); // Great Lakes
+        drawPoly(lCtx, [[47.5,46.5],[53.5,45.5],[53.8,37.2],[49,37.5],[48.5,42]], '#000000'); // Caspian Sea
+
+        // Soft 3px coastal feather produces realistic shallow turquoise continental shelves
+        const shelfCanvas = document.createElement('canvas');
+        shelfCanvas.width = texW;
+        shelfCanvas.height = texH;
+        const sCtx = shelfCanvas.getContext('2d');
+        sCtx.filter = 'blur(3px)';
+        sCtx.drawImage(landCanvas, 0, 0);
+
+        const sharpLand = lCtx.getImageData(0, 0, texW, texH).data;
+        const softShelf = sCtx.getImageData(0, 0, texW, texH).data;
+        earthLandData = new Uint8ClampedArray(texW * texH * 2);
+        for (let i = 0; i < texW * texH; i++) {
+          earthLandData[i * 2] = sharpLand[i * 4];     // Exact crisp coastline (0 or 255)
+          earthLandData[i * 2 + 1] = softShelf[i * 4]; // Feathered continental shelf falloff
+        }
+
+        // 2. Real-World Biomes Mask (R = Arid Deserts, G = Major Mountain Chains, B = Permanent Ice Sheets)
+        const biomeCanvas = document.createElement('canvas');
+        biomeCanvas.width = texW;
+        biomeCanvas.height = texH;
+        const bCtx = biomeCanvas.getContext('2d');
+        bCtx.fillStyle = '#000000';
+        bCtx.fillRect(0, 0, texW, texH);
+        bCtx.globalCompositeOperation = 'lighter';
+        bCtx.filter = 'blur(4px)';
+
+        // Arid Deserts (Red Channel)
+        const DESERTS = [
+          [[-17,15],[34,15],[34,32],[-10,32]], // Sahara
+          [[35,14],[59,14],[56,33],[36,33]],   // Arabian & Syrian Deserts
+          [[52,25],[73,25],[72,45],[53,45]],   // Iranian, Karakum & Thar Deserts
+          [[76,37],[110,37],[112,46],[78,45]], // Taklamakan & Gobi Deserts
+          [[14,-32],[25,-32],[24,-18],[13,-18]], // Namib & Kalahari
+          [[-71,-48],[-65,-48],[-67,-18],[-72,-18]], // Atacama & Patagonia
+          [[-118,24],[-103,24],[-105,42],[-119,41]], // Sonoran, Mojave & Great Basin
+          [[115,-31],[143,-31],[142,-19],[116,-20]]  // Australian Outback
+        ];
+        DESERTS.forEach((d) => drawPoly(bCtx, d, 'rgb(255, 0, 0)'));
+
+        // Major Mountain Chains (Green Channel)
+        const MOUNTAINS = [
+          [[71,28],[102,26],[101,38],[73,39]],   // Himalayas & Tibetan Plateau
+          [[-76,-52],[-67,-52],[-69,8],[-76,8]], // Andes Cordillera
+          [[-124,33],[-105,33],[-109,60],[-136,60]], // Rocky Mountains & Coast Ranges
+          [[5,44],[16,44],[16,47.5],[5,47.5]],   // European Alps
+          [[40,41],[49,41],[48,44],[40,44]],     // Caucasus Mountains
+          [[34,-10],[41,-10],[41,12],[35,12]]    // East African Rift & Ethiopian Highlands
+        ];
+        MOUNTAINS.forEach((m) => drawPoly(bCtx, m, 'rgb(0, 255, 0)'));
+
+        // Permanent Ice Sheets (Blue Channel: Greenland interior, Antarctica, Arctic polar cap)
+        drawPoly(bCtx, [[-50,62],[-24,68],[-24,81],[-60,80],[-52,69]], 'rgb(0, 0, 255)');
+        drawPoly(bCtx, [[-180,-67],[180,-67],[180,-90],[-180,-90]], 'rgb(0, 0, 255)');
+        drawPoly(bCtx, [[-180,82],[180,82],[180,90],[-180,90]], 'rgb(0, 0, 255)');
+
+        earthBiomeData = bCtx.getImageData(0, 0, texW, texH).data;
+
+        // 3. Real-World Night-Side City Lights Mask
+        if (type === 'earth-cities') {
+          const cityCanvas = document.createElement('canvas');
+          cityCanvas.width = texW;
+          cityCanvas.height = texH;
+          const cCtx = cityCanvas.getContext('2d');
+          cCtx.fillStyle = '#000000';
+          cCtx.fillRect(0, 0, texW, texH);
+          cCtx.globalCompositeOperation = 'lighter';
+
+          const paintMetroHub = (lon, lat, radPx, strength) => {
+            const cx = lonToX(lon);
+            const cy = latToY(lat);
+            const g = cCtx.createRadialGradient(cx, cy, 0, cx, cy, radPx);
+            g.addColorStop(0, `rgba(255, 255, 255, ${strength})`);
+            g.addColorStop(0.45, `rgba(255, 255, 255, ${strength * 0.45})`);
+            g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            cCtx.fillStyle = g;
+            cCtx.beginPath();
+            cCtx.arc(cx, cy, radPx, 0, Math.PI * 2);
+            cCtx.fill();
+          };
+
+          const METRO_HUBS = [
+            // North America (BosWash, Midwest, Florida, Texas, California, Mexico City)
+            [-74, 40.7, 15, 0.95], [-77, 38.9, 12, 0.85], [-71, 42.3, 11, 0.8],
+            [-87.6, 41.8, 15, 0.85], [-84.4, 33.7, 11, 0.7], [-80.2, 25.8, 10, 0.8],
+            [-95.4, 29.7, 11, 0.8], [-96.8, 32.8, 11, 0.8], [-118.2, 34.0, 12, 0.9],
+            [-122.4, 37.7, 10, 0.75], [-99.1, 19.4, 12, 0.9], [-79.4, 43.6, 11, 0.75],
+            // South America (São Paulo/Rio, Buenos Aires, Bogotá)
+            [-46.6, -23.5, 13, 0.9], [-43.2, -22.9, 10, 0.8], [-58.4, -34.6, 12, 0.85],
+            [-74.0, 4.7, 8, 0.65],
+            // Europe (London, Benelux/Rhine-Ruhr, Paris, Milan, Madrid, Moscow)
+            [-0.1, 51.5, 13, 0.95], [4.9, 52.3, 14, 0.95], [2.3, 48.8, 12, 0.9],
+            [9.2, 45.4, 13, 0.9], [-3.7, 40.4, 10, 0.8], [13.4, 52.5, 12, 0.8],
+            [21.0, 52.2, 11, 0.75], [37.6, 55.7, 14, 0.95], [30.3, 59.9, 10, 0.75],
+            // Middle East & Africa (Nile Delta & Valley, Levant, Dubai/Gulf, Johannesburg, Lagos)
+            [31.2, 30.0, 11, 0.95], [32.5, 26.0, 7, 0.75], [35.2, 32.0, 9, 0.8],
+            [55.3, 25.2, 10, 0.85], [51.4, 35.7, 10, 0.8], [28.0, -26.2, 11, 0.8],
+            [3.4, 6.5, 9, 0.75],
+            // India & South Asia (Indo-Gangetic Plain, Delhi, Mumbai, Bengaluru, Kolkata)
+            [77.2, 28.6, 18, 0.95], [82.0, 26.5, 16, 0.85], [88.3, 22.5, 14, 0.85],
+            [72.8, 19.0, 12, 0.9], [77.6, 13.0, 11, 0.8], [80.2, 13.0, 10, 0.75],
+            // East & Southeast Asia (Beijing, Shanghai, Hong Kong, Seoul, Tokyo-Osaka, Jakarta, Bangkok)
+            [116.4, 39.9, 18, 0.95], [117.2, 36.6, 16, 0.85], [121.4, 31.2, 18, 0.98],
+            [114.1, 22.3, 14, 0.95], [126.9, 37.5, 12, 0.95], [139.7, 35.6, 15, 1.0],
+            [135.5, 34.7, 12, 0.9], [121.5, 25.0, 8, 0.8], [106.8, -6.2, 13, 0.85],
+            [100.5, 13.7, 10, 0.8], [103.8, 1.3, 8, 0.85]
+          ];
+          METRO_HUBS.forEach(([lon, lat, r, s]) => paintMetroHub(lon, lat, r, s));
+          earthCityData = cCtx.getImageData(0, 0, texW, texH).data;
+        }
+      }
+
+      for (let y = 0; y < texH; y++) {
+        const sp = sinPhi[y];
+        const ny = cosPhi[y]; // +1 at North Pole, -1 at South Pole
+        const absLat = Math.abs(ny);
+
+        for (let x = 0; x < texW; x++) {
+          const nx = -sp * cosTheta[x];
+          const nz = sp * sinTheta[x];
+          const pIdx = y * texW + x;
+          const idx = pIdx * 4;
+
+          let rgb = [160, 160, 160];
+          let height = 0.5;
+          let rough = 0.82;
+
+          if (type === 'earth') {
+            const landVal = earthLandData[pIdx * 2] / 255;
+            const shelfVal = earthLandData[pIdx * 2 + 1] / 255;
+            const desertMask = earthBiomeData[idx] / 255;
+            const mountainMask = earthBiomeData[idx + 1] / 255;
+            const iceMask = earthBiomeData[idx + 2] / 255;
+
+            const micro = fbm3D(nx * 24.0, ny * 24.0, nz * 24.0, 4);
+            const ridge = Math.abs(fbm3D(nx * 36.0 + 2.1, ny * 36.0, nz * 36.0 - 1.4, 3) - 0.5) * 2.0;
+
+            if (landVal < 0.5) {
+              // Real Ocean Bathymetry: Shallow turquoise coral/continental shelves -> Deep Cobalt Ocean
+              const coastalShelf = Math.pow(Math.min(1, shelfVal * 1.85), 1.6);
+              const deepOcean = [8, 32, 78];
+              const midOcean = [15, 62, 124];
+              const shallowReef = [32, 138, 186];
+              let oceanCol = mixColor(deepOcean, midOcean, 0.35 + micro * 0.45);
+              if (coastalShelf > 0.04) {
+                oceanCol = mixColor(oceanCol, shallowReef, coastalShelf * 0.88);
+              }
+              rgb = oceanCol;
+              height = 0.44 + coastalShelf * 0.04;
+              rough = 0.22; // Realistic solar specular ocean reflection
+            } else if (iceMask > 0.42 + (micro - 0.5) * 0.14) {
+              // Greenland, Antarctica & Arctic Permanent Ice Sheets
+              rgb = mixColor([234, 242, 250], [250, 253, 255], micro);
+              height = 0.58 + micro * 0.1;
+              rough = 0.54;
+            } else {
+              // Authentic Terrestrial Biomes (Tropical Rainforest, Temperate Plains, Real Deserts, Alpine Peaks)
+              const tropical = Math.max(0, 1.0 - absLat * 3.1);
+              const boreal = Math.max(0, Math.min(1, (absLat - 0.55) * 3.2));
+
+              const rainforest = [22, 66, 30];
+              const temperateGreen = [52, 94, 42];
+              const borealTaiga = [44, 68, 46];
+              const steppeGrass = [126, 124, 72];
+              const saharaSand = [214, 172, 114];
+              const redDunes = [194, 128, 76];
+              const rockPeak = [118, 110, 102];
+              const snowCap = [246, 249, 253];
+
+              let landCol = mixColor(temperateGreen, rainforest, tropical * (0.55 + micro * 0.45));
+              landCol = mixColor(landCol, borealTaiga, boreal * 0.75);
+              landCol = mixColor(landCol, steppeGrass, (micro - 0.45) * 0.7);
+
+              // Apply Real-World Deserts (Sahara, Arabia, Gobi, Outback, Atacama, Mojave, Kalahari)
+              const effectiveDesert = Math.max(0, desertMask * 1.15 + (micro - 0.5) * 0.25);
+              if (effectiveDesert > 0.15) {
+                const duneColor = mixColor(saharaSand, redDunes, ridge * 0.65);
+                landCol = mixColor(landCol, duneColor, Math.min(1, (effectiveDesert - 0.15) * 1.35));
+              }
+
+              // Apply Real-World Mountain Ranges & Snow-Capped Alpine Ridges
+              const elevation = Math.min(1, 0.12 + micro * 0.22 + mountainMask * (0.55 + ridge * 0.45));
+              if (elevation > 0.48) {
+                landCol = mixColor(landCol, rockPeak, Math.min(1, (elevation - 0.48) * 2.4));
+              }
+              if (elevation > 0.74) {
+                landCol = mixColor(landCol, snowCap, Math.min(1, (elevation - 0.74) * 4.2));
+              }
+
+              rgb = landCol;
+              height = 0.5 + elevation * 0.42;
+              rough = 0.88;
+            }
+          } else if (type === 'earth-clouds') {
+            const desertMask = earthBiomeData[idx] / 255;
+            // Realistic global weather bands: ITCZ equatorial cloud belt + mid-latitude cyclone swirls
+            const cycloneWarp = fbm3D(nx * 3.8 + 1.2, ny * 5.2, nz * 3.8 + 2.4, 5);
+            const commaSwirl = fbm3D(
+              nx * 7.5 + Math.sin(cycloneWarp * 6.28) * 1.3,
+              ny * 9.5 + Math.cos(cycloneWarp * 6.28) * 1.3,
+              nz * 7.5 - cycloneWarp * 1.8,
+              4
+            );
+            const itczBoost = Math.exp(-Math.pow(ny * 8.5, 2.0)) * 0.14;
+            const midLatStorms = Math.exp(-Math.pow((absLat - 0.68) * 5.0, 2.0)) * 0.16;
+            const desertClearSky = desertMask * 0.26; // Subtropical highs keep Sahara/Arabia/Outback clear
+
+            const cloudDensity = Math.max(
+              0,
+              (cycloneWarp * 0.54 + commaSwirl * 0.46 + itczBoost + midLatStorms - desertClearSky - 0.51) * 2.55
+            );
+            const alpha = clampByte(cloudDensity * 225);
+            aData[idx] = 253;
+            aData[idx + 1] = 254;
+            aData[idx + 2] = 255;
+            aData[idx + 3] = alpha;
+            continue;
+          } else if (type === 'earth-cities') {
+            const landVal = earthLandData[pIdx * 2] / 255;
+            const hubStrength = earthCityData[idx] / 255;
+            const urbanWeb = fbm3D(nx * 28.0, ny * 28.0, nz * 28.0, 4);
+            const citySparks = noise3D(nx * 95.0, ny * 95.0, nz * 95.0);
+
+            let glow = 0;
+            if (landVal > 0.5 && hubStrength > 0.04) {
+              const density = hubStrength * (0.45 + urbanWeb * 0.85);
+              if (density > 0.18 && citySparks > 0.42) {
+                glow = Math.min(1, density * (citySparks - 0.38) * 2.4);
+              }
+            }
+            aData[idx] = clampByte(glow * 255);
+            aData[idx + 1] = clampByte(glow * 195);
+            aData[idx + 2] = clampByte(glow * 95);
+            aData[idx + 3] = clampByte(glow * 255);
+            continue;
+          } else if (type === 'venus') {
+            const vWave = Math.sin(ny * 7.0 + fbm3D(nx * 2.5, ny * 2.5, nz * 2.5, 4) * 4.5);
+            const streak = fbm3D(nx * 4.0 + vWave * 0.4, ny * 9.0, nz * 4.0, 4);
+            // Iconic planetary-scale Venusian Y-shaped cloud wave
+            const lon = Math.atan2(nz, nx);
+            const yArm = Math.abs(Math.abs(ny) - Math.max(0, Math.cos(lon)) * 0.55);
+            const yBand = yArm < 0.14 && Math.cos(lon) > -0.35 ? (1.0 - yArm / 0.14) * 0.35 : 0;
+            const t = Math.max(0, Math.min(1, 0.52 + vWave * 0.24 + (streak - 0.5) * 0.48 - yBand));
+            rgb = mixColor([180, 128, 56], [246, 222, 158], t);
+            height = 0.5 + (t - 0.5) * 0.15;
+            rough = 0.72;
+          } else if (type === 'mars') {
+            const nLarge = fbm3D(nx * 2.4 + 4.2, ny * 2.4, nz * 2.4 - 2.1, 5);
+            const nFine = fbm3D(nx * 16.0, ny * 16.0, nz * 16.0, 4);
+            const cr = evaluateCraterField(nx, ny, nz, craters);
+
+            // Valles Marineris equatorial rift canyon
+            const canyonLat = Math.abs(ny + 0.12 + Math.sin(nx * 4.0) * 0.04);
+            const inCanyon = canyonLat < 0.032 && nx > 0.1 && nx < 0.78 && nz > 0;
+            const canyonDepth = inCanyon ? (1.0 - canyonLat / 0.032) * 0.55 : 0;
+
+            // Olympus Mons shield volcano + Tharsis Montes chain
+            const olyDist = Math.hypot(nx + 0.48, ny - 0.31, nz - 0.82);
+            const olyPeak = olyDist < 0.16 ? Math.pow(1.0 - olyDist / 0.16, 1.6) * 0.65 : 0;
+            const tharsis1 = Math.hypot(nx + 0.26, ny - 0.18, nz - 0.94);
+            const tharsis2 = Math.hypot(nx + 0.31, ny - 0.02, nz - 0.95);
+            const tharsisPeak =
+              (tharsis1 < 0.1 ? (1 - tharsis1 / 0.1) * 0.42 : 0) +
+              (tharsis2 < 0.1 ? (1 - tharsis2 / 0.1) * 0.42 : 0);
+
+            // Syrtis Major dark basaltic shield
+            const syrtisDist = Math.hypot(nx - 0.86, ny - 0.14, nz + 0.48);
+            const syrtisMask = syrtisDist < 0.24 ? (1 - syrtisDist / 0.24) * 0.75 : 0;
+
+            if (absLat > 0.91 + (nFine - 0.5) * 0.05) {
+              rgb = [246, 248, 252];
+              height = 0.72;
+              rough = 0.52;
+            } else {
+              const ochre = [208, 98, 52];
+              const rust = [166, 62, 32];
+              const darkBasalt = [74, 34, 24];
+              let baseCol = mixColor(rust, ochre, nLarge);
+              if (nLarge < 0.44) {
+                baseCol = mixColor(darkBasalt, baseCol, nLarge / 0.44);
+              }
+              if (syrtisMask > 0) {
+                baseCol = mixColor(baseCol, darkBasalt, syrtisMask);
+              }
+              if (inCanyon) {
+                baseCol = mixColor(baseCol, [56, 20, 14], canyonDepth);
+              }
+              rgb = mixColor(baseCol, [228, 128, 76], (nFine - 0.5) * 0.45);
+              height = 0.5 + (nLarge - 0.5) * 0.25 + (nFine - 0.5) * 0.15 + cr.elev * 0.32 + olyPeak + tharsisPeak - canyonDepth;
+              rough = 0.88;
+            }
+          } else if (type === 'jupiter') {
+            const turb = fbm3D(nx * 5.5, ny * 14.0, nz * 5.5, 5);
+            const eddies = fbm3D(nx * 18.0 + turb * 3.0, ny * 26.0, nz * 18.0, 4);
+            const bandCoord = ny * 15.5 + (turb - 0.5) * 1.45;
+            const bandWave = Math.sin(bandCoord);
+            const subBand = Math.cos(bandCoord * 2.3 + eddies * 1.6);
+
+            const darkBelt = [142, 68, 38];
+            const amberBelt = [196, 134, 82];
+            const creamZone = [242, 232, 214];
+            const polarGrey = [124, 114, 102];
+
+            let col = bandWave > 0
+              ? mixColor(amberBelt, creamZone, Math.min(1, bandWave * 0.85 + subBand * 0.25))
+              : mixColor(amberBelt, darkBelt, Math.min(1, -bandWave * 0.9 + (eddies - 0.5) * 0.3));
+
+            if (absLat > 0.72) {
+              col = mixColor(col, polarGrey, (absLat - 0.72) * 3.2);
+            }
+
+            // Iconic Great Red Spot at 22° South
+            const grsDist = Math.hypot((nx - 0.65) * 0.72, (ny + 0.37) * 1.35, (nz - 0.66) * 0.72);
+            if (grsDist < 0.17) {
+              const spotT = 1.0 - grsDist / 0.17;
+              const swirlRing = Math.sin(spotT * 12.0 + eddies * 3.0) * 0.5 + 0.5;
+              const grsCore = mixColor([182, 54, 28], [224, 106, 62], swirlRing);
+              col = grsDist > 0.135
+                ? mixColor(creamZone, grsCore, (0.17 - grsDist) / 0.035)
+                : grsCore;
+            }
+
+            // White Oval BA anticyclone
+            const ovalDist = Math.hypot((nx + 0.35) * 0.9, (ny + 0.52) * 1.4, (nz - 0.78) * 0.9);
+            if (ovalDist < 0.075) {
+              col = mixColor(col, [246, 240, 230], 1.0 - ovalDist / 0.075);
+            }
+
+            rgb = col;
+            height = 0.5 + bandWave * 0.08 + (eddies - 0.5) * 0.06;
+            rough = 0.68;
+          } else if (type === 'saturn') {
+            const turb = fbm3D(nx * 4.0, ny * 16.0, nz * 4.0, 4);
+            const bandWave = Math.sin(ny * 18.0 + (turb - 0.5) * 0.65);
+            const gold = [214, 186, 130];
+            const paleCream = [242, 228, 192];
+            const ochreBand = [176, 148, 98];
+
+            let col = bandWave > 0
+              ? mixColor(gold, paleCream, bandWave * 0.85)
+              : mixColor(gold, ochreBand, -bandWave * 0.75);
+
+            // True Six-Sided North Polar Hexagon Jet Stream
+            if (ny > 0.82) {
+              const polarR = Math.hypot(nx, nz);
+              const hexAngle = Math.atan2(nz, nx);
+              const hexRadius = 0.34 + 0.032 * Math.cos(hexAngle * 6.0);
+              if (polarR < hexRadius + 0.06) {
+                const hexT = Math.max(0, Math.min(1, (hexRadius + 0.06 - polarR) * 12.0));
+                col = mixColor(col, [118, 128, 142], hexT * 0.85);
+              }
+            }
+            rgb = col;
+            height = 0.5 + bandWave * 0.05;
+            rough = 0.66;
+          } else if (type === 'uranus') {
+            const haze = fbm3D(nx * 3.0, ny * 8.0, nz * 3.0, 3);
+            const band = Math.cos(ny * 6.0) * 0.5 + 0.5;
+            let col = mixColor([98, 202, 222], [164, 236, 246], band * 0.6 + haze * 0.4);
+            // Voyager 2 bright south-polar methane haze hood
+            if (ny > 0.76) {
+              col = mixColor(col, [202, 246, 252], (ny - 0.76) * 2.8);
+            }
+            rgb = col;
+            height = 0.5;
+            rough = 0.58;
+          } else if (type === 'neptune') {
+            const turb = fbm3D(nx * 5.0, ny * 14.0, nz * 5.0, 4);
+            const band = Math.sin(ny * 12.0 + (turb - 0.5) * 1.2);
+            let col = mixColor([28, 68, 178], [54, 118, 236], band * 0.5 + 0.5);
+
+            // Great Dark Spot + bright white companion cirrus cloud
+            const gdsDist = Math.hypot((nx - 0.45) * 0.8, (ny + 0.32) * 1.4, (nz - 0.83) * 0.8);
+            if (gdsDist < 0.14) {
+              col = mixColor(col, [16, 32, 98], 1.0 - gdsDist / 0.14);
+            }
+            const compDist = Math.hypot((nx - 0.48) * 0.9, (ny + 0.43) * 2.2, (nz - 0.76) * 0.9);
+            if (compDist < 0.07) {
+              col = mixColor(col, [244, 250, 255], (1.0 - compDist / 0.07) * 0.9);
+            }
+            // High-altitude white methane cirrus streaks
+            const streak = fbm3D(nx * 3.5, ny * 34.0, nz * 3.5, 3);
+            if (streak > 0.73 && absLat < 0.65) {
+              col = mixColor(col, [238, 248, 255], (streak - 0.73) * 3.5);
+            }
+            rgb = col;
+            height = 0.5 + band * 0.05;
+            rough = 0.58;
+          } else if (type === 'io') {
+            const sulfurNoise = fbm3D(nx * 4.5, ny * 4.5, nz * 4.5, 5);
+            const fine = fbm3D(nx * 16.0, ny * 16.0, nz * 16.0, 4);
+            let col = mixColor([228, 192, 46], [244, 134, 28], sulfurNoise);
+            if (fine > 0.66) col = mixColor(col, [252, 248, 224], (fine - 0.66) * 2.8);
+            // Iconic Pele Volcano with huge red-orange sulfur fallout ring
+            const peleDist = Math.hypot(nx - 0.76, ny + 0.31, nz - 0.57);
+            if (peleDist < 0.24 && peleDist > 0.17) {
+              col = mixColor(col, [206, 52, 24], 0.85);
+            } else if (peleDist < 0.06) {
+              col = [38, 14, 10];
+            }
+            // Volcanic calderas (Loki Patera)
+            const cald = noise3D(nx * 11.0 + 2.0, ny * 11.0, nz * 11.0);
+            if (cald > 0.81) {
+              col = [42, 18, 12];
+              height = 0.34;
+            } else {
+              height = 0.5 + (sulfurNoise - 0.5) * 0.25;
+            }
+            rgb = col;
+            rough = 0.78;
+          } else if (type === 'europa') {
+            const iceBase = fbm3D(nx * 4.0, ny * 4.0, nz * 4.0, 4);
+            let col = mixColor([218, 212, 198], [245, 242, 234], iceBase);
+            // Crisp intersecting reddish-brown cycloidal lineae ridges
+            const ridge1 = Math.abs(Math.sin((nx * 6.5 + ny * 4.2 + fbm3D(nx * 3, ny * 3, nz * 3, 3) * 2.5) * Math.PI));
+            const ridge2 = Math.abs(Math.sin((nz * 7.2 - ny * 5.1 + fbm3D(nz * 3, nx * 3, ny * 3, 3) * 2.5) * Math.PI));
+            const lineae = Math.max(ridge1 > 0.965 ? (ridge1 - 0.965) * 28 : 0, ridge2 > 0.965 ? (ridge2 - 0.965) * 28 : 0);
+            if (lineae > 0) {
+              col = mixColor(col, [154, 76, 44], Math.min(1, lineae));
+              height = 0.56 + lineae * 0.14;
+            } else {
+              height = 0.5 + (iceBase - 0.5) * 0.08;
+            }
+            rgb = col;
+            rough = 0.38; // Smooth icy sheen
+          } else if (type === 'ganymede') {
+            const regio = fbm3D(nx * 3.2 + 1.5, ny * 3.2, nz * 3.2, 5);
+            const grooves = Math.sin((nx * 18.0 + ny * 22.0 + regio * 8.0)) * 0.5 + 0.5;
+            const darkTerrain = [84, 76, 68];
+            const groovedIce = [188, 180, 168];
+            rgb = regio > 0.48
+              ? mixColor(groovedIce, [224, 218, 208], grooves * 0.65)
+              : mixColor(darkTerrain, [118, 108, 98], regio * 2.0);
+            height = 0.5 + (regio > 0.48 ? grooves * 0.16 : (regio - 0.5) * 0.2);
+            rough = 0.65;
+          } else if (type === 'enceladus') {
+            const snow = fbm3D(nx * 5.0, ny * 5.0, nz * 5.0, 4);
+            let col = mixColor([236, 244, 255], [255, 255, 255], snow);
+            // South Polar Cyan-Blue Tiger Stripes
+            if (ny < -0.74) {
+              const stripe = Math.abs(Math.sin((nx * 16.0 + nz * 8.0) * Math.PI));
+              if (stripe > 0.92) {
+                col = mixColor(col, [56, 189, 248], (stripe - 0.92) * 12.0);
+                height = 0.42;
+              }
+            }
+            rgb = col;
+            rough = 0.28; // Fresh snow-ice reflectance
+          } else if (type === 'titan') {
+            const band = Math.sin(ny * 4.0) * 0.5 + 0.5;
+            const haze = fbm3D(nx * 3.0, ny * 6.0, nz * 3.0, 3);
+            rgb = mixColor([184, 112, 34], [234, 164, 68], band * 0.5 + haze * 0.5);
+            height = 0.5;
+            rough = 0.68;
+          } else if (type === 'iapetus') {
+            // Iconic Two-Tone Yin-Yang Dichotomy + 20km Equatorial Ridge
+            const cr = evaluateCraterField(nx, ny, nz, craters);
+            const warp = (fbm3D(nx * 3.0, ny * 3.0, nz * 3.0, 4) - 0.5) * 0.28;
+            const hemi = nz + warp; // Leading hemisphere coated in pitch-black Cassini Regio
+            const darkCoal = [38, 32, 28];
+            const brightSnow = [238, 242, 248];
+            const t = Math.max(0, Math.min(1, (hemi + 0.14) * 3.6));
+            rgb = mixColor(darkCoal, brightSnow, t);
+            const eqRidge = Math.abs(ny) < 0.045 ? (1.0 - Math.abs(ny) / 0.045) * 0.42 : 0;
+            height = 0.5 + cr.elev * 0.3 + eqRidge;
+            rough = hemi < 0 ? 0.92 : 0.48;
+          } else if (type === 'triton') {
+            const cantaloupe = fbm3D(nx * 14.0, ny * 14.0, nz * 14.0, 4);
+            const nCap = ny < 0.12 + (cantaloupe - 0.5) * 0.25;
+            let col = nCap
+              ? mixColor([236, 206, 202], [248, 232, 228], cantaloupe)
+              : mixColor([168, 182, 198], [212, 222, 234], cantaloupe);
+            // Dark wind-blown nitrogen geyser plumes
+            if (nCap && cantaloupe > 0.72) {
+              col = mixColor(col, [68, 58, 62], (cantaloupe - 0.72) * 2.8);
+            }
+            rgb = col;
+            height = 0.5 + (cantaloupe - 0.5) * 0.22;
+            rough = 0.44;
+          } else if (type === 'pluto') {
+            const terrain = fbm3D(nx * 4.5, ny * 4.5, nz * 4.5, 5);
+            let col = mixColor([148, 88, 62], [202, 148, 114], terrain);
+            // Dark equatorial Cthulhu Macula
+            if (Math.abs(ny + 0.08) < 0.22 && nx < 0.2) {
+              col = mixColor(col, [64, 30, 22], 0.78);
+            }
+            // Iconic Tombaugh Regio / Sputnik Planitia bright heart-shaped nitrogen glacier
+            const hLobe1 = Math.hypot(nx - 0.55, ny - 0.05, nz - 0.83);
+            const hLobe2 = Math.hypot(nx - 0.74, ny - 0.05, nz - 0.67);
+            const hPoint = Math.hypot(nx - 0.65, ny + 0.22, nz - 0.72);
+            if (hLobe1 < 0.22 || hLobe2 < 0.21 || hPoint < 0.22) {
+              col = [248, 242, 232];
+              height = 0.44;
+              rough = 0.36;
+            } else {
+              height = 0.5 + (terrain - 0.5) * 0.32;
+              rough = 0.72;
+            }
+            rgb = col;
+          } else if (type === 'charon') {
+            const cr = evaluateCraterField(nx, ny, nz, craters);
+            const n = fbm3D(nx * 6.0, ny * 6.0, nz * 6.0, 4);
+            let col = mixColor([118, 114, 110], [168, 164, 160], n);
+            // Mordor Macula dark reddish-brown north polar cap
+            if (ny > 0.68 + (n - 0.5) * 0.14) {
+              col = mixColor(col, [74, 42, 34], Math.min(1, (ny - 0.68) * 4.2));
+            }
+            rgb = mixColor(col, [215, 212, 208], cr.rayGlow);
+            height = 0.5 + cr.elev * 0.34;
+            rough = 0.78;
+          } else {
+            // Cratered Rocky & Icy Worlds (Mercury, Luna, Phobos, Callisto, Mimas, Tethys, Umbriel, etc.)
+            const palettes = {
+              mercury: { base: [138, 134, 128], dark: [84, 80, 76], light: [194, 190, 184], rough: 0.9 },
+              luna: { base: [158, 158, 158], dark: [78, 82, 86], light: [218, 218, 218], rough: 0.92 },
+              phobos: { base: [82, 76, 72], dark: [46, 42, 40], light: [124, 118, 112], rough: 0.94 },
+              'tan-rock': { base: [146, 128, 108], dark: [94, 82, 68], light: [192, 174, 150], rough: 0.9 },
+              'dark-rock': { base: [74, 70, 66], dark: [42, 39, 37], light: [116, 110, 104], rough: 0.94 },
+              callisto: { base: [86, 78, 70], dark: [52, 47, 42], light: [176, 168, 158], rough: 0.78 },
+              mimas: { base: [184, 190, 198], dark: [122, 128, 136], light: [232, 238, 246], rough: 0.62 },
+              tethys: { base: [198, 206, 216], dark: [136, 144, 154], light: [244, 248, 255], rough: 0.56 },
+              'icy-grey': { base: [192, 200, 210], dark: [132, 140, 150], light: [240, 246, 254], rough: 0.58 },
+              umbriel: { base: [72, 74, 78], dark: [44, 46, 50], light: [118, 122, 128], rough: 0.86 }
+            };
+            const pal = palettes[type] || palettes.luna;
+            const n = fbm3D(nx * 6.5, ny * 6.5, nz * 6.5, 5);
+            const cr = evaluateCraterField(nx, ny, nz, craters);
+
+            let col = mixColor(pal.dark, pal.base, n);
+
+            // Lunar basaltic maria plains on Earth's Moon
+            if (type === 'luna') {
+              for (let m = 0; m < lunarMaria.length; m++) {
+                const lm = lunarMaria[m];
+                const d = Math.hypot(nx - lm.x, ny - lm.y, nz - lm.z);
+                if (d < lm.r + (n - 0.5) * 0.14) {
+                  col = mixColor(col, [66, 70, 76], 0.76);
+                }
+              }
+            }
+
+            // Giant Herschel Crater on Mimas (centered on +X prime meridian so tidal lock aims it cleanly)
+            let extraElev = 0;
+            if (type === 'mimas') {
+              const hDist = Math.hypot(nx - 0.98, ny - 0.08, nz - 0.16);
+              if (hDist < 0.36) {
+                const nd = hDist / 0.36;
+                extraElev = nd < 0.25 ? (0.25 - nd) * 1.4 : (nd * nd - 0.85) * 0.75;
+                col = mixColor(col, pal.dark, 0.45);
+              }
+            }
+
+            // Giant Stickney Crater on Phobos
+            if (type === 'phobos') {
+              const sDist = Math.hypot(nx - 0.94, ny + 0.08, nz - 0.32);
+              if (sDist < 0.42) {
+                const nd = sDist / 0.42;
+                extraElev = (nd * nd - 0.8) * 0.7;
+                col = mixColor(col, pal.dark, 0.5);
+              }
+            }
+
+            // Ithaca Chasma canyon on Tethys
+            if (type === 'tethys') {
+              const chasma = Math.abs(nx - 0.15) < 0.045 && nz > -0.2;
+              if (chasma) {
+                extraElev -= 0.45;
+                col = mixColor(col, pal.dark, 0.65);
+              }
+            }
+
+            // Bright fluorescent Wunda ring on Umbriel
+            if (type === 'umbriel') {
+              const wDist = Math.hypot(nx - 0.94, ny - 0.15, nz - 0.3);
+              if (wDist > 0.11 && wDist < 0.17) {
+                col = [235, 242, 250];
+              }
+            }
+
+            col = mixColor(col, pal.light, cr.rayGlow);
+            rgb = col;
+            height = 0.5 + (n - 0.5) * 0.18 + cr.elev * 0.38 + extraElev;
+            rough = pal.rough;
+          }
+
+          aData[idx] = clampByte(rgb[0]);
+          aData[idx + 1] = clampByte(rgb[1]);
+          aData[idx + 2] = clampByte(rgb[2]);
+          aData[idx + 3] = 255;
+
+          const bByte = clampByte(height * 255);
+          bData[idx] = bByte;
+          bData[idx + 1] = bByte;
+          bData[idx + 2] = bByte;
+          bData[idx + 3] = 255;
+
+          const rByte = clampByte(rough * 255);
+          rData[idx] = rByte;
+          rData[idx + 1] = rByte;
+          rData[idx + 2] = rByte;
+          rData[idx + 3] = 255;
+        }
+      }
+
+      albedoCtx.putImageData(albedoImg, 0, 0);
+      bumpCtx.putImageData(bumpImg, 0, 0);
+      roughCtx.putImageData(roughImg, 0, 0);
+
+      const maps = {
+        albedoMap: new THREE.CanvasTexture(albedoCanvas),
+        bumpMap: new THREE.CanvasTexture(bumpCanvas),
+        roughnessMap: new THREE.CanvasTexture(roughCanvas)
+      };
+      materialMapsCache[type] = maps;
+      return maps;
+    }
+
+    /**
+     * Generates a 1D radial texture (1024x1) for Saturn's C, B, Cassini Division, A, Encke & F rings.
+     */
+    function createRadialRingTexture(variant = 'saturn') {
+      const key = `ring_${variant}`;
+      if (materialMapsCache[key]) return materialMapsCache[key];
+
+      const w = 1024;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = 1;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(w, 1);
+      const d = img.data;
+
+      for (let i = 0; i < w; i++) {
+        const u = i / (w - 1); // 0 = inner ring edge, 1 = outer ring edge
+        let r = 210;
+        let g = 195;
+        let b = 165;
+        let alpha = 0;
+
+        if (variant === 'saturn') {
+          const fineWave = Math.sin(u * 260.0) * 0.08 + Math.sin(u * 640.0) * 0.05;
+          if (u < 0.16) {
+            // Inner C Ring (translucent dusky crepe ring)
+            alpha = 0.22 + fineWave * 0.5;
+            r = 152; g = 140; b = 122;
+          } else if (u < 0.54) {
+            // Dense Bright B Ring with hundreds of ringlets
+            alpha = 0.88 + fineWave;
+            r = 238; g = 222; b = 188;
+          } else if (u < 0.61) {
+            // Cassini Division (4,800 km dark gap)
+            alpha = 0.04;
+          } else if (u < 0.91) {
+            // Outer A Ring
+            alpha = 0.72 + fineWave * 0.8;
+            r = 216; g = 202; b = 172;
+            // Encke Gap at u = 0.84
+            if (Math.abs(u - 0.84) < 0.012) alpha = 0.04;
+          } else if (u < 0.95) {
+            // Roche Division gap
+            alpha = 0.02;
+          } else if (u < 0.985) {
+            // Narrow F Ring
+            alpha = 0.55;
+            r = 228; g = 214; b = 185;
+          }
+        } else {
+          // Faint icy/dusty rings for Uranus, Jupiter, Neptune
+          const ringlet = Math.pow(Math.max(0, Math.sin(u * 38.0)), 6.0);
+          alpha = ringlet * (variant === 'uranus' ? 0.34 : 0.16);
+          r = variant === 'uranus' ? 168 : 185;
+          g = variant === 'uranus' ? 232 : 175;
+          b = variant === 'uranus' ? 245 : 165;
+        }
+
+        d[i * 4] = clampByte(r);
+        d[i * 4 + 1] = clampByte(g);
+        d[i * 4 + 2] = clampByte(b);
+        d[i * 4 + 3] = clampByte(Math.max(0, Math.min(1, alpha)) * 255);
+      }
+
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      materialMapsCache[key] = tex;
+      return tex;
+    }
+
+    /**
+     * Builds a custom radial-UV Ring Geometry + GLSL Shadow-Casting Shader
+     * so the parent planet casts a crisp, physically accurate shadow across its rings.
+     */
+    function createShadowCastingRingMesh(innerRadius, outerRadius, variant, oblateness, planetRadius) {
+      const segs = 128;
+      const geo = new THREE.BufferGeometry();
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      for (let i = 0; i <= segs; i++) {
+        const theta = (i / segs) * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+
+        positions.push(cosT * innerRadius, 0, sinT * innerRadius);
+        uvs.push(0, i / segs);
+
+        positions.push(cosT * outerRadius, 0, sinT * outerRadius);
+        uvs.push(1, i / segs);
+
+        if (i < segs) {
+          const base = i * 2;
+          indices.push(base, base + 1, base + 2);
+          indices.push(base + 1, base + 3, base + 2);
+        }
+      }
+
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+
+      const ringTex = createRadialRingTexture(variant);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uRingTex: { value: ringTex },
+          uPlanetPos: { value: new THREE.Vector3() },
+          uPlanetRadius: { value: planetRadius },
+          uOblateness: { value: oblateness || 0.0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uRingTex;
+          uniform vec3 uPlanetPos;
+          uniform float uPlanetRadius;
+          uniform float uOblateness;
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+
+          void main() {
+            vec4 texel = texture2D(uRingTex, vec2(vUv.x, 0.5));
+            if (texel.a < 0.01) discard;
+
+            // Solar illumination direction (Sun is at origin 0,0,0)
+            vec3 toSun = normalize(-vWorldPos);
+            vec3 toCam = normalize(cameraPosition - vWorldPos);
+
+            // Forward/back Mie ice-crystal scattering boost
+            float phase = 0.88 + 0.25 * pow(max(dot(-toSun, toCam), 0.0), 3.0);
+
+            // Exact ray-ellipsoid shadow test cast by parent planet onto ring plane
+            vec3 rel = vWorldPos - uPlanetPos;
+            float invFlat = 1.0 / max(0.5, 1.0 - uOblateness);
+            vec3 sRel = vec3(rel.x, rel.y * invFlat, rel.z);
+            vec3 sDir = normalize(vec3(toSun.x, toSun.y * invFlat, toSun.z));
+
+            float along = dot(sRel, sDir);
+            float shadow = 1.0;
+            if (along < 0.0) {
+              float perpDist = length(cross(sRel, sDir));
+              shadow = mix(0.08, 1.0, smoothstep(uPlanetRadius * 0.94, uPlanetRadius * 1.04, perpDist));
+            }
+
+            gl_FragColor = vec4(texel.rgb * phase * shadow, texel.a);
+          }
+        `,
+        side: THREE.DoubleSide,
+        transparent: true,
+        depthWrite: false
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      return mesh;
+    }
+
+    /**
+     * Creates a custom GLSL Rayleigh/Mie Atmospheric Limb Scattering halo
+     * that illuminates the sunlit limb and shifts to twilight colors on the terminator.
+     */
+    function createAtmosphereHalo(radius, atmoConfig) {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColorDay: { value: new THREE.Vector3(...atmoConfig.dayColor) },
+          uColorSunset: { value: new THREE.Vector3(...atmoConfig.sunsetColor) },
+          uDensity: { value: atmoConfig.density },
+          uPower: { value: atmoConfig.power }
+        },
+        vertexShader: `
+          varying vec3 vNormalWorld;
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalWorld = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColorDay;
+          uniform vec3 uColorSunset;
+          uniform float uDensity;
+          uniform float uPower;
+          varying vec3 vNormalWorld;
+          varying vec3 vWorldPos;
+
+          void main() {
+            vec3 N = normalize(vNormalWorld);
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            vec3 L = normalize(-vWorldPos); // Sun at (0,0,0)
+
+            // BackSide sphere normal points outward, so dot(-N, V) measures limb grazing angle
+            float viewRim = clamp(1.0 - max(dot(-N, V), 0.0), 0.0, 1.0);
+            float rimIntensity = pow(viewRim, uPower) * (1.0 - viewRim * 0.35);
+
+            float sunDot = dot(-N, L);
+            float dayFactor = smoothstep(-0.32, 0.45, sunDot);
+            float twilight = exp(-pow((sunDot + 0.04) * 4.2, 2.0));
+
+            vec3 col = mix(uColorDay, uColorSunset, twilight * 0.72);
+            float alpha = rimIntensity * uDensity * (dayFactor * 0.88 + twilight * 0.35 + 0.04);
+
+            gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
+          }
+        `,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false
+      });
+
+      return new THREE.Mesh(new THREE.SphereGeometry(radius * 1.038, 48, 48), mat);
+    }
+
+    /**
+     * Creates an animated GLSL Solar Photosphere with limb darkening, convective granules & sunspots.
+     */
+    function createAnimatedSunMaterial() {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 }
+        },
+        vertexShader: `
+          varying vec3 vNormalObj;
+          varying vec3 vNormalWorld;
+          varying vec3 vWorldPos;
+          void main() {
+            vNormalObj = normalize(position);
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalWorld = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          varying vec3 vNormalObj;
+          varying vec3 vNormalWorld;
+          varying vec3 vWorldPos;
+
+          float hash(vec3 p) {
+            p = fract(p * 0.3183099 + 0.1);
+            p *= 17.0;
+            return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+          }
+
+          float noise(vec3 x) {
+            vec3 i = floor(x);
+            vec3 f = fract(x);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+                  mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+              mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                  mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z
+            );
+          }
+
+          float fbm(vec3 p) {
+            float v = 0.0;
+            float a = 0.5;
+            for (int i = 0; i < 5; i++) {
+              v += a * noise(p);
+              p = p * 2.05 + vec3(0.13, -0.17, 0.21);
+              a *= 0.5;
+            }
+            return v;
+          }
+
+          void main() {
+            vec3 p = vNormalObj * 6.5 + vec3(uTime * 0.08, -uTime * 0.05, uTime * 0.06);
+            float gran = fbm(p * 2.2);
+            float flare = fbm(p * 0.7 - vec3(uTime * 0.04));
+
+            // Realistic astrophysical solar limb darkening
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float mu = clamp(dot(normalize(vNormalWorld), V), 0.0, 1.0);
+            float limb = pow(mu, 0.52);
+
+            vec3 deepOrange = vec3(0.95, 0.28, 0.02);
+            vec3 brightGold = vec3(1.0, 0.76, 0.18);
+            vec3 hotWhite = vec3(1.0, 0.98, 0.85);
+
+            vec3 col = mix(deepOrange, brightGold, gran);
+            col = mix(col, hotWhite, smoothstep(0.62, 0.88, gran * 0.6 + flare * 0.5));
+
+            // Active magnetic sunspots in low-latitude bands with umbra + penumbra
+            float spotNoise = noise(vNormalObj * 9.5 + vec3(1.7));
+            if (abs(vNormalObj.y) < 0.45 && spotNoise > 0.82) {
+              float penumbra = smoothstep(0.82, 0.86, spotNoise);
+              float umbra = smoothstep(0.87, 0.92, spotNoise);
+              col = mix(col, vec3(0.55, 0.16, 0.02), penumbra * 0.75);
+              col = mix(col, vec3(0.16, 0.03, 0.01), umbra * 0.92);
+            }
+
+            gl_FragColor = vec4(col * (0.42 + 0.72 * limb), 1.0);
+          }
+        `
+      });
+    }
+
+    /**
+     * Creates active 3D cryovolcanic water-ice geyser plumes erupting from Enceladus's South Pole.
+     */
+    function createEnceladusGeyserPlumes(radius) {
+      const count = 90;
+      const positions = new Float32Array(count * 3);
+      const phases = new Float32Array(count);
+      const angles = new Float32Array(count);
+
+      for (let i = 0; i < count; i++) {
+        phases[i] = Math.random();
+        angles[i] = (Math.random() - 0.5) * 0.55;
+        positions[i * 3] = 0;
+        positions[i * 3 + 1] = -radius;
+        positions[i * 3 + 2] = 0;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({
+        color: 0xd8f3ff,
+        size: 0.06,
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const points = new THREE.Points(geo, mat);
+      points.userData = { phases, angles, radius };
+      return points;
+    }
+
+    /**
+     * Generates a soft radial glow sprite texture for the Sun's corona.
+     */
+    function createSunGlowTexture() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      const half = size / 2;
+      const grad = ctx.createRadialGradient(half, half, 4, half, half, half);
+      grad.addColorStop(0, 'rgba(255, 250, 220, 1.0)');
+      grad.addColorStop(0.22, 'rgba(255, 190, 70, 0.72)');
+      grad.addColorStop(0.55, 'rgba(255, 95, 15, 0.22)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(c);
+    }
+
+    /**
+     * Generates a lumpy, potato-shaped asteroid/moon geometry (Phobos, Deimos, Proteus, Asteroids).
+     */
+    function createIrregularGeometry(radius) {
+      const geo = new THREE.IcosahedronGeometry(radius, 3);
+      const pos = geo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const dir = v.clone().normalize();
+        const warp =
+          1.0 +
+          0.22 * Math.sin(dir.x * 3.1 + 0.4) * Math.cos(dir.y * 2.7) +
+          0.14 * Math.cos(dir.z * 4.3 - 0.8);
+        v.multiplyScalar(warp);
+        v.x *= 1.18;
+        v.y *= 0.84;
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // =========================================================================
+    // 4. INITIALIZE THREE.JS SCENE, CAMERA, RENDERER & DEEP-SPACE STARFIELD
+    // =========================================================================
+    const canvas = document.getElementById('solarCanvas');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      1200
+    );
+    camera.position.set(0, 52, 112);
+
+    // Solar Point Light at Origin + Subtle Starlight Fill
+    const sunLight = new THREE.PointLight(0xfff6e8, 2.35, 650, 0.08);
+    sunLight.position.set(0, 0, 0);
+    scene.add(sunLight);
+
+    const ambientLight = new THREE.AmbientLight(0x283042, 0.42);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0x3a4a66, 0x120c0a, 0.25);
+    scene.add(hemiLight);
+
+    function createStarField() {
+      const starCount = 3600;
+      const positions = new Float32Array(starCount * 3);
+      const colors = new Float32Array(starCount * 3);
+      const starTints = [
+        [1.0, 1.0, 1.0],
+        [0.82, 0.9, 1.0],
+        [1.0, 0.92, 0.78],
+        [1.0, 0.78, 0.65]
+      ];
+
+      for (let i = 0; i < starCount; i++) {
+        const r = 320 + Math.random() * 480;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = r * Math.cos(phi);
+        positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+        const tint = starTints[i % starTints.length];
+        const brightness = 0.55 + Math.random() * 0.45;
+        colors[i * 3] = tint[0] * brightness;
+        colors[i * 3 + 1] = tint[1] * brightness;
+        colors[i * 3 + 2] = tint[2] * brightness;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const mat = new THREE.PointsMaterial({
+        size: 1.15,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.9,
+        sizeAttenuation: true
+      });
+      const stars = new THREE.Points(geo, mat);
+      scene.add(stars);
+      return stars;
+    }
+
+    const starField = createStarField();
+
+    // =========================================================================
+    // 5. SIMULATION STATE & TACTICAL AUDIO SYNTHESIZER
+    // =========================================================================
+    let selectedIndex = 0;
+    let isOverviewMode = false;
+    let rosterFilter = 'all';
+    let showOrbits = true;
+    let sfxEnabled = true;
+    let timeScale = 1.0;
+    let hudAudioCtx = null;
+
+    function playHudTone(startFreq = 560, endFreq = 880, duration = 0.06) {
+      if (!sfxEnabled) return;
+      try {
+        if (!hudAudioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) hudAudioCtx = new AudioCtx();
+        }
+        if (!hudAudioCtx) return;
+        if (hudAudioCtx.state === 'suspended') {
+          hudAudioCtx.resume();
+        }
+
+        const osc = hudAudioCtx.createOscillator();
+        const gain = hudAudioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(startFreq, hudAudioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), hudAudioCtx.currentTime + duration);
+
+        gain.gain.setValueAtTime(0.045, hudAudioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, hudAudioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(hudAudioCtx.destination);
+        osc.start();
+        osc.stop(hudAudioCtx.currentTime + duration);
+      } catch (err) {
+        // Ignore audio restrictions if blocked before user gesture
+      }
+    }
+
+    // =========================================================================
+    // 6. BUILD REALISTIC CELESTIAL BODIES, MOONS & ORBITAL RINGS
+    // =========================================================================
+    const bodyMeshes = [];
+    const bodyIndexById = {};
+    const clickableTargets = [];
+    const planetOrbitLines = [];
+    const moonOrbitRings = []; // Local orbital rings around parent planets
+    let sunShaderMat = null;
+    const shadowRingMeshes = [];
+    let enceladusPlumeSystem = null;
+    let solarProminenceGroup = null;
+    function createKeplerOrbitLoop(a, e = 0, inc = 0, ascendingNode = 0, periapsis = 0, colorHex = 0xffffff, opacity = 0.2) {
+      const segments = 180;
+      const points = [];
+      for (let i = 0; i <= segments; i++) {
+        const meanAnomaly = (i / segments) * Math.PI * 2;
+        points.push(solveKeplerOffset(meanAnomaly, a, e, inc, ascendingNode, periapsis));
+      }
+      const geometry = new THREE.BufferGeometry().setFromPoints(points);
+      const material = new THREE.LineBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity
+      });
+      return new THREE.Line(geometry, material);
+    }
+
+    SOLAR_BODIES.forEach((data, index) => {
+      bodyIndexById[data.id] = index;
+      const group = new THREE.Group();
+      const initialAngle = data.initialMeanAnomaly !== undefined ? data.initialMeanAnomaly : index * 1.37;
+      let spinMesh = null;
+      let cloudMesh = null;
+      let cityLightsMesh = null;
+
+      if (data.id === 'sun') {
+        sunShaderMat = createAnimatedSunMaterial();
+        const sunCore = new THREE.Mesh(
+          new THREE.SphereGeometry(data.radius, 64, 64),
+          sunShaderMat
+        );
+        group.add(sunCore);
+
+        // Magnetic Solar Prominence Loops arching off the solar limb
+        solarProminenceGroup = new THREE.Group();
+        for (let p = 0; p < 6; p++) {
+          const promGeo = new THREE.TorusGeometry(data.radius * 0.22, 0.055, 8, 28, Math.PI);
+          const promMat = new THREE.MeshBasicMaterial({
+            color: 0xff5511,
+            transparent: true,
+            opacity: 0.65,
+            blending: THREE.AdditiveBlending
+          });
+          const prom = new THREE.Mesh(promGeo, promMat);
+          const latAngle = (p / 6) * Math.PI * 2;
+          prom.position.set(Math.cos(latAngle) * data.radius * 0.96, (p % 2 === 0 ? 1.2 : -1.2), Math.sin(latAngle) * data.radius * 0.96);
+          prom.rotation.y = -latAngle;
+          solarProminenceGroup.add(prom);
+        }
+        group.add(solarProminenceGroup);
+
+        // Multi-layered Realistic Solar Corona Glow Sprites
+        const glowSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: createSunGlowTexture(),
+            color: 0xffaa33,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        glowSprite.scale.set(data.radius * 4.5, data.radius * 4.5, 1);
+        group.add(glowSprite);
+      } else if (data.isBelt) {
+        // Prominent Dwarf Planet Ceres inside the Main Asteroid Belt
+        const ceresMaps = generateBodyMaps('luna');
+        const ceresMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 28, 28),
+          new THREE.MeshStandardMaterial({
+            map: ceresMaps.albedoMap,
+            bumpMap: ceresMaps.bumpMap,
+            bumpScale: 0.03,
+            roughnessMap: ceresMaps.roughnessMap
+          })
+        );
+        ceresMesh.position.set(data.distance, 0.2, 0);
+        group.add(ceresMesh);
+
+        const asteroidCount = 520;
+        const asteroidGeo = createIrregularGeometry(0.18);
+        const rockMaps = generateBodyMaps('dark-rock');
+        const rockMat = new THREE.MeshStandardMaterial({
+          map: rockMaps.albedoMap,
+          bumpMap: rockMaps.bumpMap,
+          bumpScale: 0.025,
+          roughness: 0.92
+        });
+
+        for (let a = 0; a < asteroidCount; a++) {
+          const aAngle = (a / asteroidCount) * Math.PI * 2 + Math.random() * 0.25;
+          const aDist = data.distance + (Math.random() - 0.5) * 4.2;
+          const aY = (Math.random() - 0.5) * 1.4;
+
+          const rock = new THREE.Mesh(asteroidGeo, rockMat);
+          rock.position.set(Math.cos(aAngle) * aDist, aY, Math.sin(aAngle) * aDist);
+          rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+          const scale = 0.4 + Math.random() * 1.45;
+          rock.scale.set(scale, scale * 0.78, scale * 0.92);
+          group.add(rock);
+        }
+      } else {
+        // Hyper-Realistic Textured Planet or Moon with 3D Albedo, Elevation Bump & Specular Roughness Maps
+        const maps = generateBodyMaps(data.textureType);
+        const geometry = data.irregular
+          ? createIrregularGeometry(data.radius)
+          : new THREE.SphereGeometry(data.radius, 56, 56);
+
+        const material = new THREE.MeshStandardMaterial({
+          map: maps.albedoMap,
+          bumpMap: maps.bumpMap,
+          bumpScale: data.bumpScale || 0.024,
+          roughnessMap: maps.roughnessMap,
+          roughness: 1.0, // Driven per-pixel by roughnessMap (oceans gleam, land/rock is matte)
+          metalness: 0.05
+        });
+
+        spinMesh = new THREE.Mesh(geometry, material);
+        // Apply authentic polar oblateness (flattening on Saturn, Jupiter, Uranus, Neptune)
+        if (data.oblateness) {
+          spinMesh.scale.set(1, 1 - data.oblateness, 1);
+        }
+        group.add(spinMesh);
+
+        // Enceladus Active South-Polar Water-Ice Geyser Plumes
+        if (data.hasGeysers) {
+          enceladusPlumeSystem = createEnceladusGeyserPlumes(data.radius);
+          group.add(enceladusPlumeSystem);
+        }
+
+        // Earth's Dynamic Cloud Deck
+        if (data.hasClouds) {
+          const cloudMaps = generateBodyMaps('earth-clouds');
+          cloudMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(data.radius * 1.016, 56, 56),
+            new THREE.MeshStandardMaterial({
+              map: cloudMaps.albedoMap,
+              transparent: true,
+              opacity: 0.82,
+              roughness: 0.9,
+              depthWrite: false
+            })
+          );
+          group.add(cloudMesh);
+        }
+
+        // Earth's Night-Side City Lights (illuminated only on the anti-solar hemisphere!)
+        if (data.hasCityLights) {
+          const cityMaps = generateBodyMaps('earth-cities');
+          cityLightsMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(data.radius * 1.005, 56, 56),
+            new THREE.ShaderMaterial({
+              uniforms: {
+                uCityTex: { value: cityMaps.albedoMap }
+              },
+              vertexShader: `
+                varying vec2 vUv;
+                varying vec3 vNormalWorld;
+                varying vec3 vWorldPos;
+                void main() {
+                  vUv = uv;
+                  vec4 wp = modelMatrix * vec4(position, 1.0);
+                  vWorldPos = wp.xyz;
+                  vNormalWorld = normalize(mat3(modelMatrix) * normal);
+                  gl_Position = projectionMatrix * viewMatrix * wp;
+                }
+              `,
+              fragmentShader: `
+                uniform sampler2D uCityTex;
+                varying vec2 vUv;
+                varying vec3 vNormalWorld;
+                varying vec3 vWorldPos;
+                void main() {
+                  vec3 L = normalize(-vWorldPos); // Sun at (0,0,0)
+                  float sunDot = dot(normalize(vNormalWorld), L);
+                  float nightMask = smoothstep(0.08, -0.22, sunDot);
+                  if (nightMask <= 0.01) discard;
+                  vec3 city = texture2D(uCityTex, vUv).rgb;
+                  gl_FragColor = vec4(city * nightMask * 1.45, 1.0);
+                }
+              `,
+              blending: THREE.AdditiveBlending,
+              transparent: true,
+              depthWrite: false
+            })
+          );
+          group.add(cityLightsMesh);
+        }
+
+        // Custom GLSL Rayleigh/Mie Atmospheric Limb Scattering Halo
+        if (data.atmosphere) {
+          const atmoMesh = createAtmosphereHalo(data.radius, data.atmosphere);
+          if (data.oblateness) {
+            atmoMesh.scale.set(1, 1 - data.oblateness, 1);
+          }
+          group.add(atmoMesh);
+        }
+
+        // Saturn's Multi-Band Shadow-Casting Ice Rings
+        if (data.hasRings) {
+          const saturnRings = createShadowCastingRingMesh(
+            data.radius * 1.24,
+            data.radius * 2.42,
+            'saturn',
+            data.oblateness,
+            data.radius
+          );
+          group.add(saturnRings);
+          shadowRingMeshes.push({ ringMesh: saturnRings, parentGroup: group });
+        }
+
+        // Uranus's Tilted Ring System
+        if (data.hasVerticalRing) {
+          const uRing = createShadowCastingRingMesh(
+            data.radius * 1.48,
+            data.radius * 1.92,
+            'uranus',
+            data.oblateness,
+            data.radius
+          );
+          group.add(uRing);
+          shadowRingMeshes.push({ ringMesh: uRing, parentGroup: group });
+        }
+
+        // Faint Ring Systems for Jupiter & Neptune
+        if (data.hasFaintRings) {
+          const fRing = createShadowCastingRingMesh(
+            data.radius * 1.45,
+            data.radius * 1.85,
+            'faint',
+            data.oblateness,
+            data.radius
+          );
+          group.add(fRing);
+          shadowRingMeshes.push({ ringMesh: fRing, parentGroup: group });
+        }
+
+        // Apply True Axial Obliquity (Tilt) to the entire planetary/ring frame
+        group.rotation.z = data.tilt || 0;
+      }
+
+      // Enlarged Invisible Hitbox for Easy Clicking/Tapping (even on small moons!)
+      if (data.isBelt) {
+        const beltHit = new THREE.Mesh(
+          new THREE.TorusGeometry(data.distance, 2.3, 8, 64),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        beltHit.rotation.x = Math.PI / 2;
+        beltHit.userData = { bodyIndex: index };
+        group.add(beltHit);
+        clickableTargets.push(beltHit);
+      } else {
+        const hitRadius = data.category === 'moon'
+          ? Math.max(data.radius * 2.4, 0.75)
+          : Math.max(data.radius * 1.4, 1.35);
+        const hitMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(hitRadius, 16, 16),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.userData = { bodyIndex: index };
+        group.add(hitMesh);
+        clickableTargets.push(hitMesh);
+      }
+
+      // Solar Orbit Line (with true Keplerian eccentricity, inclination & ascending node!)
+      let orbitLine = null;
+      if (data.category === 'planet' && data.distance > 0) {
+        orbitLine = createKeplerOrbitLoop(
+          data.distance,
+          data.orbitEccentricity || 0,
+          data.orbitInclination || 0,
+          data.orbitAscendingNode || 0,
+          data.orbitPeriapsis || 0,
+          data.isBelt ? 0xff0000 : 0xffffff,
+          data.isBelt ? 0.35 : 0.18
+        );
+        scene.add(orbitLine);
+        planetOrbitLines.push({ line: orbitLine, bodyIndex: index });
+      }
+
+      // Local Moon Orbit Ring around Parent Planet (aligned to parent's true equatorial frame!)
+      let moonOrbitLine = null;
+      if (data.category === 'moon') {
+        moonOrbitLine = createKeplerOrbitLoop(
+          data.moonDistance,
+          data.moonEccentricity || 0,
+          data.moonInclination || 0,
+          0,
+          0,
+          0xffffff,
+          0.22
+        );
+        if (!data.useEclipticPlane) {
+          const parentData = SOLAR_BODIES.find((b) => b.id === data.parentId);
+          if (parentData && parentData.tilt) {
+            moonOrbitLine.rotation.z = parentData.tilt;
+          }
+        }
+        scene.add(moonOrbitLine);
+        moonOrbitRings.push({ line: moonOrbitLine, bodyIndex: index, parentId: data.parentId });
+      }
+
+      scene.add(group);
+      bodyMeshes.push({
+        data,
+        group,
+        spinMesh,
+        cloudMesh,
+        cityLightsMesh,
+        angle: initialAngle,
+        moonAngle: index * 1.9,
+        orbitLine,
+        moonOrbitLine
+      });
+    });
+
+    // 3D Crimson Tactical Target-Lock Reticle around the currently selected body
+    const targetReticleGroup = new THREE.Group();
+    const reticleOuterRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.18, 1.24, 64),
+      new THREE.MeshBasicMaterial({
+        color: 0xff0000,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85
+      })
+    );
+    reticleOuterRing.rotation.x = Math.PI / 2;
+    targetReticleGroup.add(reticleOuterRing);
+
+    const reticleInnerDashed = new THREE.Mesh(
+      new THREE.RingGeometry(1.04, 1.07, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.55
+      })
+    );
+    reticleInnerDashed.rotation.x = Math.PI / 2;
+    targetReticleGroup.add(reticleInnerDashed);
+    scene.add(targetReticleGroup);
+
+    // =========================================================================
+    // 7. CAMERA ORBIT CONTROLS & RAYCASTING (MOUSE + TOUCH)
+    // =========================================================================
+    const camSpherical = {
+      radius: 112,
+      targetRadius: 112,
+      theta: 0.45,
+      targetTheta: 0.45,
+      phi: 1.05,
+      targetPhi: 1.05
+    };
+    const cameraFocusPoint = new THREE.Vector3(0, 0, 0);
+    const desiredFocusPoint = new THREE.Vector3(0, 0, 0);
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const hoverTooltip = document.getElementById('hoverTooltip');
+    const hoverTooltipText = document.getElementById('hoverTooltipText');
+
+    let isPointerDown = false;
+    let pointerDownPos = { x: 0, y: 0 };
+    let lastPointerPos = { x: 0, y: 0 };
+    let initialPinchDist = null;
+
+    function updatePointerNDC(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function checkHover(clientX, clientY) {
+      updatePointerNDC(clientX, clientY);
+      raycaster.setFromCamera(pointerNDC, camera);
+      const intersects = raycaster.intersectObjects(clickableTargets, false);
+
+      if (intersects.length > 0) {
+        const hitIdx = intersects[0].object.userData.bodyIndex;
+        const body = SOLAR_BODIES[hitIdx];
+        canvas.style.cursor = 'pointer';
+        hoverTooltipText.textContent = body.category === 'moon'
+          ? `${body.name} (${body.parentId.toUpperCase()} MOON)`
+          : body.name;
+        hoverTooltip.style.left = `${Math.min(clientX + 14, window.innerWidth - 210)}px`;
+        hoverTooltip.style.top = `${Math.max(clientY - 12, 65)}px`;
+        hoverTooltip.classList.remove('hidden');
+
+        planetOrbitLines.forEach((o) => {
+          o.line.material.color.setHex(o.bodyIndex === hitIdx || o.bodyIndex === selectedIndex ? 0xff0000 : 0xffffff);
+          o.line.material.opacity = o.bodyIndex === hitIdx || o.bodyIndex === selectedIndex ? 0.8 : 0.18;
+        });
+      } else {
+        canvas.style.cursor = isPointerDown ? 'grabbing' : 'grab';
+        hoverTooltip.classList.add('hidden');
+        planetOrbitLines.forEach((o) => {
+          o.line.material.color.setHex(o.bodyIndex === selectedIndex && !isOverviewMode ? 0xff0000 : 0xffffff);
+          o.line.material.opacity = o.bodyIndex === selectedIndex && !isOverviewMode ? 0.7 : 0.18;
+        });
+      }
+    }
+
+    function handleSelectionAtPoint(clientX, clientY) {
+      updatePointerNDC(clientX, clientY);
+      raycaster.setFromCamera(pointerNDC, camera);
+      const intersects = raycaster.intersectObjects(clickableTargets, false);
+
+      if (intersects.length > 0) {
+        const hitIdx = intersects[0].object.userData.bodyIndex;
+        selectCelestialBody(hitIdx, true);
+      }
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      isPointerDown = true;
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      lastPointerPos = { x: e.clientX, y: e.clientY };
+      canvas.style.cursor = 'grabbing';
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (isPointerDown) {
+        const dx = e.clientX - lastPointerPos.x;
+        const dy = e.clientY - lastPointerPos.y;
+        camSpherical.targetTheta -= dx * 0.0065;
+        camSpherical.targetPhi = Math.max(0.18, Math.min(Math.PI - 0.18, camSpherical.targetPhi - dy * 0.0065));
+        lastPointerPos = { x: e.clientX, y: e.clientY };
+        hoverTooltip.classList.add('hidden');
+      } else {
+        checkHover(e.clientX, e.clientY);
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      canvas.style.cursor = 'grab';
+      const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (moveDist < 6) {
+        handleSelectionAtPoint(e.clientX, e.clientY);
+      }
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camSpherical.targetRadius = Math.max(1.2, Math.min(210, camSpherical.targetRadius + e.deltaY * 0.04));
+    }, { passive: false });
+
+    // Touch Events (Drag to Orbit, Pinch to Zoom, Tap to Inspect)
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        isPointerDown = true;
+        pointerDownPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        lastPointerPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      } else if (e.touches.length === 2) {
+        initialPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (e.touches.length === 1 && isPointerDown) {
+        const dx = e.touches[0].clientX - lastPointerPos.x;
+        const dy = e.touches[0].clientY - lastPointerPos.y;
+        camSpherical.targetTheta -= dx * 0.008;
+        camSpherical.targetPhi = Math.max(0.18, Math.min(Math.PI - 0.18, camSpherical.targetPhi - dy * 0.008));
+        lastPointerPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      } else if (e.touches.length === 2 && initialPinchDist) {
+        const currentDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const delta = initialPinchDist - currentDist;
+        camSpherical.targetRadius = Math.max(1.2, Math.min(210, camSpherical.targetRadius + delta * 0.1));
+        initialPinchDist = currentDist;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length === 1 && isPointerDown) {
+        const touch = e.changedTouches[0];
+        const moveDist = Math.hypot(touch.clientX - pointerDownPos.x, touch.clientY - pointerDownPos.y);
+        if (moveDist < 10) {
+          handleSelectionAtPoint(touch.clientX, touch.clientY);
+        }
+      }
+      isPointerDown = false;
+      initialPinchDist = null;
+    });
+
+    // =========================================================================
+    // 8. INSPECTOR UI & SVG CROSS-SECTION GENERATOR
+    // =========================================================================
+    const rosterBarEl = document.getElementById('rosterBar');
+    const inspectorPanelEl = document.getElementById('inspectorPanel');
+    const reopenInspectorBtn = document.getElementById('reopenInspectorBtn');
+
+    const inspectorSectorBadgeEl = document.getElementById('inspectorSectorBadge');
+    const bodyNameEl = document.getElementById('bodyName');
+    const bodyImageEl = document.getElementById('bodyImage');
+    const imageCaptionTextEl = document.getElementById('imageCaptionText');
+    const bodyDescriptionEl = document.getElementById('bodyDescription');
+    const jumpParentBtn = document.getElementById('jumpParentBtn');
+    const planetMoonsBoxEl = document.getElementById('planetMoonsBox');
+    const planetMoonsCountEl = document.getElementById('planetMoonsCount');
+    const planetMoonsListEl = document.getElementById('planetMoonsList');
+
+    const subFeaturesTabsEl = document.getElementById('subFeaturesTabs');
+    const subFeatureTitleEl = document.getElementById('subFeatureTitle');
+    const subFeatureDetailEl = document.getElementById('subFeatureDetail');
+
+    const statDiameterEl = document.getElementById('statDiameter');
+    const statDistanceEl = document.getElementById('statDistance');
+    const statPeriodEl = document.getElementById('statPeriod');
+    const statTempEl = document.getElementById('statTemp');
+    const statEccentricityEl = document.getElementById('statEccentricity');
+    const statObliquityEl = document.getElementById('statObliquity');
+    const viewSchematicBtn = document.getElementById('viewSchematicBtn');
+    const photoViewportEl = document.getElementById('photoViewport');
+    const schematicViewportEl = document.getElementById('schematicViewport');
+
+    function buildSchematicSVG(bodyData) {
+      const layersReversed = [...bodyData.layers].reverse();
+      let circlesSvg = '';
+      let calloutsSvg = '';
+
+      layersReversed.forEach((layer) => {
+        const dashAttr = layer.dash ? `stroke-dasharray="${layer.dash}"` : '';
+        circlesSvg += `
+          <circle
+            cx="105" cy="90" r="${layer.r}"
+            fill="${layer.fill}"
+            stroke="${layer.stroke}"
+            stroke-width="1.6"
+            ${dashAttr}
+          />
+        `;
+      });
+
+      bodyData.layers.forEach((layer, idx) => {
+        const yPos = 32 + idx * 34;
+        const targetX = 105 + layer.r * 0.7;
+        calloutsSvg += `
+          <line x1="${targetX}" y1="90" x2="215" y2="${yPos}" stroke="#ff0000" stroke-width="1" stroke-dasharray="2,2" />
+          <circle cx="${targetX}" cy="90" r="2.5" fill="#ff0000" />
+          <text x="220" y="${yPos + 3}" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="9" font-weight="bold">
+            0${idx + 1} // ${layer.label}
+          </text>
+        `;
+      });
+
+      return `
+        <svg viewBox="0 0 380 180" class="w-full h-full">
+          <line x1="105" y1="5" x2="105" y2="175" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1" />
+          <line x1="15" y1="90" x2="195" y2="90" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1" />
+          ${circlesSvg}
+          ${calloutsSvg}
+        </svg>
+      `;
+    }
+
+    function renderRosterBar() {
+      rosterBarEl.innerHTML = '';
+      SOLAR_BODIES.forEach((body, idx) => {
+        if (rosterFilter === 'planet' && body.category !== 'planet') return;
+        if (rosterFilter === 'moon' && body.category !== 'moon') return;
+
+        const isActive = idx === selectedIndex && !isOverviewMode;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isActive
+          ? 'px-3 py-1.5 rounded-lg bg-[#ff0000] text-[#ffffff] font-mono text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(255,0,0,0.6)] shrink-0 transition-all cursor-pointer'
+          : 'px-3 py-1.5 rounded-lg border border-[#ffffff]/15 hover:border-[#ff0000] text-[#ffffff]/80 hover:text-[#ffffff] font-mono text-[11px] uppercase tracking-wider shrink-0 transition-all cursor-pointer';
+        btn.textContent = body.category === 'moon' ? `• ${body.shortName}` : body.shortName;
+        btn.addEventListener('click', () => selectCelestialBody(idx, true));
+        rosterBarEl.appendChild(btn);
+      });
+    }
+
+    function selectCelestialBody(index, focusCamera = true) {
+      selectedIndex = index;
+      isOverviewMode = false;
+      const body = SOLAR_BODIES[index];
+
+      playHudTone(560 + (index % 12) * 30, 880 + (index % 12) * 30, 0.06);
+
+      inspectorPanelEl.classList.remove('hidden');
+      reopenInspectorBtn.classList.add('hidden');
+
+      inspectorSectorBadgeEl.textContent = body.sector;
+      bodyNameEl.textContent = body.name;
+      bodyDescriptionEl.textContent = body.description;
+      imageCaptionTextEl.textContent = body.imageCaption;
+
+      // Parent Planet Quick-Jump (if inspecting a moon)
+      if (body.category === 'moon' && body.parentId) {
+        const parentIdx = bodyIndexById[body.parentId];
+        const parentObj = SOLAR_BODIES[parentIdx];
+        jumpParentBtn.textContent = `↑ ${parentObj.shortName}`;
+        jumpParentBtn.classList.remove('hidden');
+        jumpParentBtn.onclick = () => selectCelestialBody(parentIdx, true);
+      } else {
+        jumpParentBtn.classList.add('hidden');
+      }
+
+      // Orbiting Moons List (if inspecting a planet with moons)
+      const childMoons = SOLAR_BODIES
+        .map((b, i) => ({ b, i }))
+        .filter((item) => item.b.category === 'moon' && item.b.parentId === body.id);
+
+      if (childMoons.length > 0) {
+        planetMoonsBoxEl.classList.remove('hidden');
+        planetMoonsCountEl.textContent = `${childMoons.length} MAJOR ${childMoons.length === 1 ? 'MOON' : 'MOONS'}`;
+        planetMoonsListEl.innerHTML = '';
+        childMoons.forEach(({ b, i }) => {
+          const mBtn = document.createElement('button');
+          mBtn.type = 'button';
+          mBtn.className = 'px-2.5 py-1 rounded border border-[#ff0000]/60 hover:bg-[#ff0000] text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors';
+          mBtn.textContent = b.shortName;
+          mBtn.addEventListener('click', () => selectCelestialBody(i, true));
+          planetMoonsListEl.appendChild(mBtn);
+        });
+      } else {
+        planetMoonsBoxEl.classList.add('hidden');
+      }
+
+      // True-Color Image with #000000/#ff0000 Fallback
+      const fallbackUrl = `https://placehold.co/800x440/000000/ff0000?text=${body.fallbackText}`;
+      bodyImageEl.onerror = function () {
+        this.onerror = null;
+        this.src = fallbackUrl;
+      };
+      bodyImageEl.src = body.imageUrl;
+      bodyImageEl.alt = body.name;
+
+      schematicViewportEl.innerHTML = buildSchematicSVG(body);
+      renderSubFeatures(body, 0);
+
+      statDiameterEl.textContent = body.stats.diameter;
+      statDistanceEl.textContent = body.stats.distance;
+      statPeriodEl.textContent = body.stats.period;
+      statTempEl.textContent = body.stats.temp;
+      statEccentricityEl.textContent = body.stats.eccentricity || '0.0000';
+      statObliquityEl.textContent = body.stats.obliquity || '0.00°';
+
+      // Frame camera distance cleanly based on planet vs tiny moon size
+      if (focusCamera) {
+        if (body.isBelt) {
+          camSpherical.targetRadius = 72;
+          camSpherical.targetPhi = 0.85;
+        } else if (body.category === 'moon') {
+          camSpherical.targetRadius = Math.max(body.radius * 5.2, 1.8);
+          camSpherical.targetPhi = 1.15;
+          cameraFocusPoint.copy(bodyMeshes[index].group.position);
+        } else if (body.hasRings) {
+          camSpherical.targetRadius = body.radius * 4.8;
+          camSpherical.targetPhi = 1.05;
+          cameraFocusPoint.copy(bodyMeshes[index].group.position);
+        } else {
+          camSpherical.targetRadius = Math.max(body.radius * 4.2, 4.5);
+          camSpherical.targetPhi = 1.12;
+          cameraFocusPoint.copy(bodyMeshes[index].group.position);
+        }
+      }
+
+      renderRosterBar();
+    }
+
+    function renderSubFeatures(body, activeSubIdx) {
+      subFeaturesTabsEl.innerHTML = '';
+      body.subFeatures.forEach((sub, sIdx) => {
+        const active = sIdx === activeSubIdx;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = active
+          ? 'px-2.5 py-1 rounded bg-[#ff0000] text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors'
+          : 'px-2.5 py-1 rounded border border-[#ffffff]/20 hover:border-[#ff0000] text-[#ffffff]/75 font-mono text-[10px] uppercase cursor-pointer transition-colors';
+        btn.textContent = sub.title;
+        btn.addEventListener('click', () => {
+          playHudTone(720, 940, 0.05);
+          renderSubFeatures(body, sIdx);
+        });
+        subFeaturesTabsEl.appendChild(btn);
+      });
+
+      const currentSub = body.subFeatures[activeSubIdx];
+      subFeatureTitleEl.textContent = currentSub.title;
+      subFeatureDetailEl.textContent = currentSub.detail;
+    }
+
+    // =========================================================================
+    // 9. HUD BUTTONS, FILTERS, ZOOM & RESIZE LISTENERS
+    // =========================================================================
+    const viewPhotoBtn = document.getElementById('viewPhotoBtn');
+    viewPhotoBtn.addEventListener('click', () => {
+      playHudTone(680, 860, 0.05);
+      photoViewportEl.classList.remove('hidden');
+      schematicViewportEl.classList.add('hidden');
+      viewPhotoBtn.className = 'px-2.5 py-1 rounded-md bg-[#ff0000] text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors';
+      viewSchematicBtn.className = 'px-2.5 py-1 rounded-md text-[#ffffff]/70 hover:text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors';
+    });
+
+    viewSchematicBtn.addEventListener('click', () => {
+      playHudTone(860, 680, 0.05);
+      schematicViewportEl.classList.remove('hidden');
+      photoViewportEl.classList.add('hidden');
+      viewSchematicBtn.className = 'px-2.5 py-1 rounded-md bg-[#ff0000] text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors';
+      viewPhotoBtn.className = 'px-2.5 py-1 rounded-md text-[#ffffff]/70 hover:text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors';
+    });
+
+    const speedSlider = document.getElementById('speedSlider');
+    const speedValueLabel = document.getElementById('speedValueLabel');
+    speedSlider.addEventListener('input', (e) => {
+      timeScale = parseFloat(e.target.value);
+      speedValueLabel.textContent = `${timeScale.toFixed(1)}x`;
+    });
+
+    const toggleOrbitsBtn = document.getElementById('toggleOrbitsBtn');
+    toggleOrbitsBtn.addEventListener('click', () => {
+      showOrbits = !showOrbits;
+      playHudTone(showOrbits ? 740 : 480, showOrbits ? 920 : 360, 0.06);
+      toggleOrbitsBtn.textContent = showOrbits ? 'ORBITS: ON' : 'ORBITS: OFF';
+      toggleOrbitsBtn.className = showOrbits
+        ? 'px-2.5 py-1.5 rounded-lg border border-[#ff0000] bg-[#ff0000]/15 text-[#ffffff] font-mono text-[11px] uppercase tracking-wider hover:bg-[#ff0000] transition-colors cursor-pointer'
+        : 'px-2.5 py-1.5 rounded-lg border border-[#ffffff]/25 text-[#ffffff]/70 font-mono text-[11px] uppercase tracking-wider hover:border-[#ff0000] transition-colors cursor-pointer';
+      planetOrbitLines.forEach((o) => { o.line.visible = showOrbits; });
+      moonOrbitRings.forEach((m) => { m.line.visible = showOrbits; });
+    });
+
+    const toggleAudioBtn = document.getElementById('toggleAudioBtn');
+    toggleAudioBtn.addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      toggleAudioBtn.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+      if (sfxEnabled) playHudTone(720, 960, 0.06);
+    });
+
+    document.getElementById('resetViewBtn').addEventListener('click', () => {
+      isOverviewMode = true;
+      playHudTone(520, 380, 0.08);
+      camSpherical.targetRadius = 128;
+      camSpherical.targetPhi = 0.88;
+      renderRosterBar();
+    });
+
+    document.getElementById('prevBodyBtn').addEventListener('click', () => {
+      const nextIdx = (selectedIndex - 1 + SOLAR_BODIES.length) % SOLAR_BODIES.length;
+      selectCelestialBody(nextIdx, true);
+    });
+
+    document.getElementById('nextBodyBtn').addEventListener('click', () => {
+      const nextIdx = (selectedIndex + 1) % SOLAR_BODIES.length;
+      selectCelestialBody(nextIdx, true);
+    });
+
+    document.getElementById('collapseInspectorBtn').addEventListener('click', () => {
+      playHudTone(460, 320, 0.05);
+      inspectorPanelEl.classList.add('hidden');
+      reopenInspectorBtn.classList.remove('hidden');
+    });
+
+    reopenInspectorBtn.addEventListener('click', () => {
+      playHudTone(620, 840, 0.05);
+      inspectorPanelEl.classList.remove('hidden');
+      reopenInspectorBtn.classList.add('hidden');
+    });
+
+    const filterAllBtn = document.getElementById('filterAllBtn');
+    const filterPlanetsBtn = document.getElementById('filterPlanetsBtn');
+    const filterMoonsBtn = document.getElementById('filterMoonsBtn');
+
+    function setRosterFilter(filter) {
+      rosterFilter = filter;
+      playHudTone(640, 820, 0.05);
+      const activeCls = 'px-2 py-1 rounded bg-[#ff0000] text-[#ffffff] font-mono text-[10px] font-bold uppercase cursor-pointer';
+      const idleCls = 'px-2 py-1 rounded border border-[#ffffff]/20 hover:border-[#ff0000] text-[#ffffff]/80 font-mono text-[10px] uppercase cursor-pointer';
+      filterAllBtn.className = filter === 'all' ? activeCls : idleCls;
+      filterPlanetsBtn.className = filter === 'planet' ? activeCls : idleCls;
+      filterMoonsBtn.className = filter === 'moon' ? activeCls : idleCls;
+      renderRosterBar();
+    }
+
+    filterAllBtn.addEventListener('click', () => setRosterFilter('all'));
+    filterPlanetsBtn.addEventListener('click', () => setRosterFilter('planet'));
+    filterMoonsBtn.addEventListener('click', () => setRosterFilter('moon'));
+
+    document.getElementById('zoomInBtn').addEventListener('click', () => {
+      camSpherical.targetRadius = Math.max(1.2, camSpherical.targetRadius * 0.78);
+    });
+
+    document.getElementById('zoomOutBtn').addEventListener('click', () => {
+      camSpherical.targetRadius = Math.min(210, camSpherical.targetRadius * 1.28);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 10. REAL-TIME ANIMATION LOOP (KEPLERIAN PLANETS + EQUATORIAL MOONS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const parentObliquityEuler = new THREE.Euler();
+    const toParentVec = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const elapsed = clock.getElapsedTime();
+      starField.rotation.y += 0.00012;
+      if (sunShaderMat) {
+        sunShaderMat.uniforms.uTime.value = elapsed;
+      }
+      if (solarProminenceGroup) {
+        solarProminenceGroup.rotation.y = elapsed * 0.08;
+      }
+
+      // Animate Enceladus cryovolcanic water-ice geyser plumes
+      if (enceladusPlumeSystem) {
+        const posAttr = enceladusPlumeSystem.geometry.attributes.position;
+        const { phases, angles, radius } = enceladusPlumeSystem.userData;
+        for (let i = 0; i < phases.length; i++) {
+          phases[i] = (phases[i] + 0.012 * Math.max(0.2, timeScale)) % 1.0;
+          const t = phases[i];
+          const jetLen = t * radius * 2.4;
+          const spread = Math.sin(angles[i]) * jetLen;
+          posAttr.setXYZ(i, spread, -radius - jetLen, Math.cos(angles[i] * 2.1) * spread * 0.7);
+        }
+        posAttr.needsUpdate = true;
+      }
+
+      // Pass 1: Update Sun, Planets, and Asteroid Belt along true Keplerian elliptical orbits
+      const planetPositions = {};
+      const planetTilts = {};
+      bodyMeshes.forEach((item) => {
+        const { data, group, spinMesh, cloudMesh, cityLightsMesh } = item;
+        if (data.category !== 'planet') return;
+
+        if (data.isBelt) {
+          group.rotation.y += data.orbitSpeed * timeScale * 0.35;
+        } else if (data.distance > 0) {
+          item.angle += data.orbitSpeed * timeScale;
+          const keplerPos = solveKeplerOffset(
+            item.angle,
+            data.distance,
+            data.orbitEccentricity || 0,
+            data.orbitInclination || 0,
+            data.orbitAscendingNode || 0,
+            data.orbitPeriapsis || 0
+          );
+          group.position.copy(keplerPos);
+
+          if (spinMesh) {
+            spinMesh.rotation.y += data.rotationSpeed * timeScale;
+          }
+          if (cloudMesh) {
+            cloudMesh.rotation.y += data.rotationSpeed * 1.32 * timeScale;
+          }
+          if (cityLightsMesh && spinMesh) {
+            cityLightsMesh.rotation.y = spinMesh.rotation.y;
+          }
+        } else {
+          group.rotation.y += data.rotationSpeed;
+        }
+        planetPositions[data.id] = group.position;
+        planetTilts[data.id] = data.tilt || 0;
+      });
+
+      // Pass 2: Update all 22 Moons in their parent planet's true equatorial frame + Binary Pluto-Charon Barycenter
+      bodyMeshes.forEach((item) => {
+        const { data, group, spinMesh, moonOrbitLine } = item;
+        if (data.category !== 'moon') return;
+
+        const parentPos = planetPositions[data.parentId];
+        if (!parentPos) return;
+
+        item.moonAngle += data.moonSpeed * timeScale;
+        const localOffset = solveKeplerOffset(
+          item.moonAngle,
+          data.moonDistance,
+          data.moonEccentricity || 0,
+          data.moonInclination || 0,
+          0,
+          0
+        );
+
+        // Align moon orbit to parent planet's true axial obliquity (except Earth's Moon which orbits near ecliptic)
+        if (!data.useEclipticPlane) {
+          parentObliquityEuler.set(0, 0, planetTilts[data.parentId] || 0);
+          localOffset.applyEuler(parentObliquityEuler);
+        }
+
+        // Binary Pluto-Charon Barycenter Wobble (Charon is ~12.2% of Pluto's mass, placing barycenter outside Pluto!)
+        if (data.id === 'charon') {
+          const plutoIdx = bodyIndexById['pluto'];
+          const plutoItem = bodyMeshes[plutoIdx];
+          if (plutoItem) {
+            const massRatio = 0.122;
+            const baryShift = localOffset.clone().multiplyScalar(-massRatio);
+            plutoItem.group.position.add(baryShift);
+            group.position.copy(plutoItem.group.position).add(localOffset);
+
+            // Mutual tidal lock: Pluto's Tombaugh Regio heart & Charon's near side face each other continuously
+            if (plutoItem.spinMesh) {
+              toParentVec.subVectors(group.position, plutoItem.group.position);
+              plutoItem.spinMesh.rotation.y = Math.atan2(-toParentVec.z, toParentVec.x);
+            }
+          }
+        } else {
+          group.position.copy(parentPos).add(localOffset);
+        }
+
+        if (spinMesh) {
+          if (data.tidallyLocked) {
+            // Keep exact prime-meridian near-side hemisphere (+X) locked toward parent planet in 3D
+            toParentVec.subVectors(parentPos, group.position);
+            spinMesh.rotation.y = Math.atan2(-toParentVec.z, toParentVec.x);
+          } else {
+            spinMesh.rotation.y += data.rotationSpeed * timeScale;
+          }
+        }
+
+        if (moonOrbitLine) {
+          moonOrbitLine.position.copy(parentPos);
+        }
+      });
+
+      // Update parent world positions for shadow-casting planetary rings (after any barycenter adjustment)
+      for (let r = 0; r < shadowRingMeshes.length; r++) {
+        const entry = shadowRingMeshes[r];
+        entry.ringMesh.material.uniforms.uPlanetPos.value.copy(entry.parentGroup.position);
+      }
+
+      // Update Target Lock Reticle & Rigid Camera Focus Point
+      const activeItem = bodyMeshes[selectedIndex];
+      const isRigidBodyLock = !isOverviewMode && activeItem && !activeItem.data.isBelt;
+
+      if (isRigidBodyLock) {
+        targetReticleGroup.visible = true;
+        targetReticleGroup.position.copy(activeItem.group.position);
+        const scaleFactor = activeItem.data.radius * 1.15;
+        targetReticleGroup.scale.set(scaleFactor, scaleFactor, scaleFactor);
+        targetReticleGroup.rotation.y = elapsed * 1.4;
+        desiredFocusPoint.copy(activeItem.group.position);
+        // Rigidly lock camera focus point directly onto the target with zero lag
+        cameraFocusPoint.copy(desiredFocusPoint);
+      } else {
+        targetReticleGroup.visible = false;
+        desiredFocusPoint.set(0, 0, 0);
+        cameraFocusPoint.lerp(desiredFocusPoint, 0.12);
+      }
+
+      camSpherical.radius += (camSpherical.targetRadius - camSpherical.radius) * 0.14;
+      camSpherical.theta += (camSpherical.targetTheta - camSpherical.theta) * 0.14;
+      camSpherical.phi += (camSpherical.targetPhi - camSpherical.phi) * 0.14;
+
+      camera.position.x =
+        cameraFocusPoint.x +
+        camSpherical.radius * Math.sin(camSpherical.phi) * Math.sin(camSpherical.theta);
+      camera.position.y =
+        cameraFocusPoint.y +
+        camSpherical.radius * Math.cos(camSpherical.phi);
+      camera.position.z =
+        cameraFocusPoint.z +
+        camSpherical.radius * Math.sin(camSpherical.phi) * Math.cos(camSpherical.theta);
+
+      camera.lookAt(cameraFocusPoint);
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      selectCelestialBody(0, false);
+      camSpherical.radius = 112;
+      camSpherical.targetRadius = 112;
+      animate();
+    });
+  </script>
+</body>
+</html>
