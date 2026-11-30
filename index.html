@@ -61,7 +61,7 @@
 
   <!-- System Reboot Overlay (Triggered After 10% Tesseract Laser Meltdown) -->
   <div id="reboot-screen" class="fixed inset-0 z-50 hidden items-center justify-center bg-void p-4 sm:p-8 select-none">
-    <div class="w-full max-w-xl border-2 border-crimson bg-void rounded-2xl p-6 sm:p-8 shadow-red-glow-strong font-mono">
+    <div id="reboot-card" class="w-full max-w-xl border-2 border-crimson bg-void rounded-2xl p-6 sm:p-8 shadow-red-glow-strong font-mono transition-transform duration-75">
       <div class="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-pure/20">
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-2.5 rounded-full bg-crimson animate-ping"></span>
@@ -457,6 +457,13 @@
         tags: ['Simulation', 'Space'],
         liveUrl: 'https://sarmientoj-arg.github.io/space/',
       },
+      {
+        title: 'game1',
+        category: 'Games',
+        description: 'Interactive browser game.',
+        tags: ['Game', 'Interactive'],
+        liveUrl: 'https://sarmientoj-arg.github.io/game1/',
+      },
     ];
 
     // Filter Bar Categories
@@ -470,12 +477,20 @@
     let isLaserMode = false;
     let isTesseractAttackEnabled = true;
     let isShipsEnabled = true;
+    let isPageCorrupted = false;
+    let corruptedPageInterval = null;
+    let corruptedPageSnapshot = [];
+    let corruptedTextSnapshot = new Map();
     let toastTimeout = null;
     let bgGlitchIntensity = 0;
     let bgNetwork = null;
-    let tesseractTelemetry = { x: 0, y: 0, isAttacking: false };
+    const tesseractTelemetry = {
+      x: window.innerWidth * 0.75,
+      y: window.innerHeight * 0.3,
+      isAttacking: false,
+    };
 
-    // DOM Element References
+    // Cached DOM References
     const portfolioUi = document.getElementById('portfolio-ui');
     const bgVignette = document.getElementById('bg-vignette');
     const hudClock = document.getElementById('hud-clock');
@@ -490,7 +505,6 @@
     const emptyStateDesc = document.getElementById('empty-state-desc');
     const resetFiltersBtn = document.getElementById('reset-filters-btn');
     const footerYear = document.getElementById('footer-year');
-
     const projectModal = document.getElementById('project-modal');
     const closeModalBtn = document.getElementById('close-modal-btn');
     const modalCategory = document.getElementById('modal-category');
@@ -502,7 +516,6 @@
     const modalLiveLink = document.getElementById('modal-live-link');
     const modalRepoLink = document.getElementById('modal-repo-link');
     const modalCopyBtn = document.getElementById('modal-copy-btn');
-
     const toggleBgBtn = document.getElementById('toggle-bg-btn');
     const eyeOpenIcon = document.getElementById('eye-open-icon');
     const eyeClosedIcon = document.getElementById('eye-closed-icon');
@@ -516,16 +529,14 @@
     const toastMessage = document.getElementById('toast-message');
 
     /**
-     * Displays a non-blocking high-tech notification toast
+     * Displays a non-blocking high-tech toast notification
      */
     function showToast(message) {
       if (!toastBanner || !toastMessage) return;
       toastMessage.textContent = message;
       toastBanner.classList.remove('hidden');
       toastBanner.classList.add('flex');
-      if (toastTimeout) {
-        clearTimeout(toastTimeout);
-      }
+      if (toastTimeout) clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
         toastBanner.classList.add('hidden');
         toastBanner.classList.remove('flex');
@@ -537,11 +548,165 @@
      */
     function updateHudClock() {
       if (!hudClock) return;
+      if (isPageCorrupted && Math.random() < 0.65) {
+        const faultCodes = ['99%//ERR_4D', '0xFF0000_FAULT', 'SYNC_BROKEN', 'NULL_CLOCK', 'BREACH_0x99'];
+        hudClock.textContent = faultCodes[Math.floor(Math.random() * faultCodes.length)];
+        return;
+      }
       const now = new Date();
       const hh = String(now.getUTCHours()).padStart(2, '0');
       const mm = String(now.getUTCMinutes()).padStart(2, '0');
       const ss = String(now.getUTCSeconds()).padStart(2, '0');
       hudClock.textContent = `${hh}:${mm}:${ss} UTC`;
+    }
+
+    /**
+     * Corrupts the portfolio page after the 99% reboot containment breach,
+     * continuously mutating colors (#000000/#ff0000/#ffffff), sizes, text, and positions.
+     */
+    function startCorruptedPageMode() {
+      if (isPageCorrupted) return;
+      isPageCorrupted = true;
+
+      if (portfolioUi) {
+        const targets = Array.from(
+          portfolioUi.querySelectorAll('header, section, nav, article, footer, a, button, h1, h2, h3, p, input')
+        );
+        corruptedPageSnapshot = targets.map((el) => ({
+          el,
+          color: el.style.color,
+          backgroundColor: el.style.backgroundColor,
+          borderColor: el.style.borderColor,
+          fontSize: el.style.fontSize,
+          letterSpacing: el.style.letterSpacing,
+          transform: el.style.transform,
+          boxShadow: el.style.boxShadow,
+        }));
+
+        const walker = document.createTreeWalker(portfolioUi, NodeFilter.SHOW_TEXT, null);
+        let tNode;
+        while ((tNode = walker.nextNode())) {
+          if (tNode.nodeValue && tNode.nodeValue.trim().length > 1) {
+            corruptedTextSnapshot.set(tNode, tNode.nodeValue);
+          }
+        }
+      }
+
+      const glitchChars = '01X#/\\[]<>_+-=*?!|@%';
+      const glitchLabels = ['ERR_99%', '0x4D_RIFT', 'CORRUPTED', 'NULL_PTR', '0xFF0000', 'VOID_SYS'];
+
+      corruptedPageInterval = setInterval(() => {
+        if (!isPageCorrupted) return;
+
+        bgGlitchIntensity = Math.random() < 0.35 ? 0.55 + Math.random() * 0.75 : 0.08;
+
+        // Mutate element colors, sizes, and positions
+        for (let i = 0; i < corruptedPageSnapshot.length; i++) {
+          const item = corruptedPageSnapshot[i];
+          const el = item.el;
+          if (!el || !el.isConnected) continue;
+
+          if (Math.random() < 0.42) {
+            // Color corruption strictly within #000000, #ff0000, #ffffff
+            const paletteRoll = Math.random();
+            if (paletteRoll < 0.34) {
+              el.style.backgroundColor = '#ff0000';
+              el.style.color = '#000000';
+              el.style.borderColor = '#ffffff';
+            } else if (paletteRoll < 0.68) {
+              el.style.backgroundColor = '#ffffff';
+              el.style.color = '#000000';
+              el.style.borderColor = '#ff0000';
+            } else {
+              el.style.backgroundColor = '#000000';
+              el.style.color = Math.random() < 0.6 ? '#ff0000' : '#ffffff';
+              el.style.borderColor = Math.random() < 0.5 ? '#ff0000' : '#ffffff';
+            }
+
+            // Size & proportion corruption
+            const fontScale = (0.82 + Math.random() * 0.48).toFixed(2);
+            el.style.fontSize = `${fontScale}em`;
+            el.style.letterSpacing = `${((Math.random() - 0.3) * 4).toFixed(1)}px`;
+
+            // Position & skew corruption
+            const tx = ((Math.random() - 0.5) * 26).toFixed(1);
+            const ty = ((Math.random() - 0.5) * 18).toFixed(1);
+            const rot = ((Math.random() - 0.5) * 5.5).toFixed(2);
+            const skewX = ((Math.random() - 0.5) * 10).toFixed(2);
+            const sx = (0.91 + Math.random() * 0.19).toFixed(3);
+            const sy = (0.9 + Math.random() * 0.22).toFixed(3);
+            el.style.transform = `translate3d(${tx}px, ${ty}px, 0) rotate(${rot}deg) skewX(${skewX}deg) scale(${sx}, ${sy})`;
+            el.style.boxShadow =
+              Math.random() < 0.5
+                ? '0 0 16px rgba(255, 0, 0, 0.75)'
+                : '0 0 12px rgba(255, 255, 255, 0.55)';
+          } else if (Math.random() < 0.25) {
+            el.style.backgroundColor = item.backgroundColor;
+            el.style.color = item.color;
+            el.style.borderColor = item.borderColor;
+            el.style.fontSize = item.fontSize;
+            el.style.letterSpacing = item.letterSpacing;
+            el.style.transform = item.transform;
+            el.style.boxShadow = item.boxShadow;
+          }
+        }
+
+        // Mutate visible text content across the page
+        corruptedTextSnapshot.forEach((origText, tNode) => {
+          if (!tNode.parentNode) return;
+          if (Math.random() < 0.45) {
+            if (Math.random() < 0.16 && origText.trim().length <= 18) {
+              tNode.nodeValue = glitchLabels[Math.floor(Math.random() * glitchLabels.length)];
+            } else {
+              let glitched = '';
+              for (let c = 0; c < origText.length; c++) {
+                const ch = origText[c];
+                if (ch !== ' ' && ch !== '\n' && Math.random() < 0.34) {
+                  glitched += glitchChars[Math.floor(Math.random() * glitchChars.length)];
+                } else {
+                  glitched += ch;
+                }
+              }
+              tNode.nodeValue = glitched;
+            }
+          } else if (Math.random() < 0.22) {
+            tNode.nodeValue = origText;
+          }
+        });
+
+        // Trigger occasional overlay glitch bursts while corrupted
+        if (Math.random() < 0.28 && !isLaserMode) {
+          triggerSiteGlitch(Math.random() * window.innerWidth, Math.random() * window.innerHeight);
+        }
+      }, 170);
+    }
+
+    /**
+     * Restores all mutated DOM styles and text when a clean 100% system reboot completes.
+     */
+    function stopCorruptedPageMode() {
+      if (!isPageCorrupted) return;
+      isPageCorrupted = false;
+      bgGlitchIntensity = 0;
+      if (corruptedPageInterval) {
+        clearInterval(corruptedPageInterval);
+        corruptedPageInterval = null;
+      }
+      corruptedPageSnapshot.forEach((item) => {
+        if (!item.el) return;
+        item.el.style.color = item.color;
+        item.el.style.backgroundColor = item.backgroundColor;
+        item.el.style.borderColor = item.borderColor;
+        item.el.style.fontSize = item.fontSize;
+        item.el.style.letterSpacing = item.letterSpacing;
+        item.el.style.transform = item.transform;
+        item.el.style.boxShadow = item.boxShadow;
+      });
+      corruptedPageSnapshot = [];
+      corruptedTextSnapshot.forEach((origText, tNode) => {
+        tNode.nodeValue = origText;
+      });
+      corruptedTextSnapshot.clear();
     }
 
     /**
@@ -4274,6 +4439,7 @@
         const overlay = document.getElementById('glitch-overlay');
         const bgCanvas = document.getElementById('bg-canvas');
         const rebootScreen = document.getElementById('reboot-screen');
+        const rebootCard = document.getElementById('reboot-card');
         const rebootLogs = document.getElementById('reboot-logs');
         const rebootBar = document.getElementById('reboot-bar');
         const rebootPercent = document.getElementById('reboot-percent');
@@ -4283,6 +4449,10 @@
           overlay.width = window.innerWidth;
           overlay.height = window.innerHeight;
           overlay.classList.remove('hidden');
+        }
+        if (rebootCard) {
+          rebootCard.style.opacity = '1';
+          rebootCard.style.transform = '';
         }
 
         // Gather UI blocks to physically shatter and drop when struck by the laser
@@ -4415,6 +4585,19 @@
         const rebootEnd = 14150;
 
         let loggedStep = 0;
+        let reboot99Rolled = false;
+        let isRebootGlitchTriggered = false;
+        let breachStartTime = 0;
+        let hudShattered = false;
+        let hudCracksGenerated = false;
+        let breachDiveStartX = 0;
+        let breachDiveStartY = 0;
+        const hudShards = [];
+        const hudShatterSparks = [];
+        const hudChargeParticles = [];
+        const hudCrackLines = [];
+        const hudTextFragments = [];
+        const hudShatterRays = [];
         const bootSteps = [
           '> [0x01] HALTING ROGUE 4D HYPERCUBE EMITTER...',
           '> [0x02] PURGING CORRUPTED DOM SECTORS...',
@@ -4643,164 +4826,139 @@
             if (portfolioUi && !isBgOnlyMode) {
               const jx = ((Math.random() - 0.5) * 22).toFixed(1);
               const jy = ((Math.random() - 0.5) * 14).toFixed(1);
-              const skew = ((Math.random() - 0.5) * 5).toFixed(2);
-              const split = (4 + Math.random() * 6).toFixed(1);
+              const skew = ((Math.random() - 0.5) * 4.5).toFixed(2);
               portfolioUi.style.transform = `translate3d(${jx}px, ${jy}px, 0) skewX(${skew}deg)`;
-              portfolioUi.style.filter = `drop-shadow(${-split}px 0 0 #ff0000) drop-shadow(${split}px 0 0 #ffffff)`;
+              portfolioUi.style.filter = 'drop-shadow(-4px 0 0 #ff0000) drop-shadow(4px 0 0 #ffffff)';
             }
 
-            if (hudClock && Math.random() < 0.6) {
-              hudClock.textContent = laserGlitchCodes[Math.floor(Math.random() * laserGlitchCodes.length)];
+            if (bgCanvas) {
+              const bx = ((Math.random() - 0.5) * 16).toFixed(1);
+              const by = ((Math.random() - 0.5) * 10).toFixed(1);
+              bgCanvas.style.transform = `translate3d(${bx}px, ${by}px, 0)`;
             }
 
             requestAnimationFrame(runMeltdownFrame);
             return;
           }
 
-          // PHASE 4: Tesseract surges rapidly to the center of the screen & compresses into a singularity
+          // PHASE 4: Rapid Surge to Viewport Center for 4D Core Detonation
           if (elapsed < centerMoveEnd) {
             const mProgress = (elapsed - laserEnd) / (centerMoveEnd - laserEnd);
-            const easeMove = 1 - Math.pow(1 - mProgress, 3);
+            const easeCenter = 1 - Math.pow(1 - mProgress, 3);
             const centerTargetX = width / 2 - size / 2;
             const centerTargetY = height / 2 - size / 2;
 
-            posX = bottomTargetX + (centerTargetX - bottomTargetX) * easeMove;
-            posY = bottomTargetY + (centerTargetY - bottomTargetY) * easeMove;
-            spinBoost = 1.35 + mProgress * 0.9;
+            posX = bottomTargetX + (centerTargetX - bottomTargetX) * easeCenter;
+            posY = bottomTargetY + (centerTargetY - bottomTargetY) * easeCenter;
+            spinBoost = 1.45;
             pulseEnergy = 2.0;
 
             if (ctxOverlay) {
               const cx = posX + size / 2;
               const cy = posY + size / 2;
-
-              // Imploding 4D containment rings collapsing inward to center
-              for (let k = 0; k < 3; k++) {
-                const implodeR = Math.max(12, (1 - mProgress) * (180 + k * 55));
-                drawTesseractGlyph(
-                  ctxOverlay,
-                  cx,
-                  cy,
-                  implodeR,
-                  elapsed * 0.008 * (k % 2 === 0 ? 1 : -1),
-                  0.6 + mProgress * 0.4
-                );
-              }
-
-              // Blinding white/crimson singularity core
-              ctxOverlay.beginPath();
-              ctxOverlay.arc(cx, cy, 14 + mProgress * 32, 0, Math.PI * 2);
-              ctxOverlay.fillStyle = '#ffffff';
-              ctxOverlay.fill();
-              ctxOverlay.lineWidth = 4;
-              ctxOverlay.strokeStyle = '#ff0000';
-              ctxOverlay.stroke();
+              drawTesseractGlyph(ctxOverlay, cx, cy, 48 + mProgress * 44, elapsed * 0.014, 0.9);
             }
 
             requestAnimationFrame(runMeltdownFrame);
             return;
           }
 
-          // PHASE 5: Massive Center-Screen 4D Geometric Explosion + Extreme Full-Site Glitch Storm
+          // PHASE 5: Massive Center-Screen 4D Geometric Explosion & Extreme Site-Wide Glitching
           if (elapsed < explosionEnd) {
             const eProgress = (elapsed - centerMoveEnd) / (explosionEnd - centerMoveEnd);
-            const glitchIntensity = 2.1 - eProgress * 0.45;
-            bgGlitchIntensity = 2.8 * (1 - eProgress * 0.3);
-            const cx = width / 2;
-            const cy = height / 2;
-            const maxDiag = Math.hypot(width, height) * 0.72;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            bgGlitchIntensity = 2.4 * (1 - eProgress * 0.35);
 
             if (!explosionInitialized) {
               explosionInitialized = true;
               canvas.style.opacity = '0';
 
-              // Snapshot every visible text node across the UI for total text corruption
-              if (portfolioUi) {
+              if (bgNetwork && bgNetwork.damageFleetInRadius) {
+                bgNetwork.damageFleetInRadius(centerX, centerY, Math.max(width, height), 200);
+              }
+
+              if (portfolioUi && !isBgOnlyMode) {
                 const walker = document.createTreeWalker(portfolioUi, NodeFilter.SHOW_TEXT, null);
                 let tNode;
                 while ((tNode = walker.nextNode())) {
-                  if (tNode.nodeValue && tNode.nodeValue.trim().length > 0) {
+                  if (tNode.nodeValue && tNode.nodeValue.trim().length > 1) {
                     explosionTextBackups.set(tNode, tNode.nodeValue);
                   }
                 }
               }
 
-              // Spawn 200 radial plasma sparks
-              for (let i = 0; i < 200; i++) {
+              for (let p = 0; p < 140; p++) {
                 const ang = Math.random() * Math.PI * 2;
-                const spd = 5 + Math.random() * 32;
+                const spd = 4 + Math.random() * 26;
                 explosionParticles.push({
-                  x: cx,
-                  y: cy,
+                  x: centerX,
+                  y: centerY,
                   vx: Math.cos(ang) * spd,
                   vy: Math.sin(ang) * spd,
-                  size: 2 + Math.random() * 6,
-                  life: 0.8 + Math.random() * 0.35,
-                  decay: 0.01 + Math.random() * 0.016,
-                  isWhite: Math.random() < 0.45,
+                  size: 2.5 + Math.random() * 6,
+                  life: 1,
+                  decay: 0.012 + Math.random() * 0.014,
+                  isWhite: Math.random() < 0.46,
                 });
               }
 
-              // Spawn 54 rotating geometric 4D shrapnel shards
-              for (let s = 0; s < 54; s++) {
-                const ang = (s / 54) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
-                const spd = 6 + Math.random() * 26;
+              for (let s = 0; s < 32; s++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 3 + Math.random() * 18;
                 explosionShards.push({
-                  x: cx,
-                  y: cy,
+                  x: centerX,
+                  y: centerY,
                   vx: Math.cos(ang) * spd,
                   vy: Math.sin(ang) * spd,
+                  w: 14 + Math.random() * 42,
+                  h: 8 + Math.random() * 24,
                   rot: Math.random() * Math.PI * 2,
-                  rotV: (Math.random() - 0.5) * 0.38,
-                  size: 10 + Math.random() * 28,
-                  isCrimson: s % 2 === 0,
+                  rotV: (Math.random() - 0.5) * 0.28,
+                  isWhite: Math.random() < 0.5,
                 });
-              }
-
-              // Blast any remaining UI blocks radially away from the center
-              breakableBlocks.forEach((b) => {
-                const rect = b.el.getBoundingClientRect();
-                const bx = rect.left + rect.width / 2 - cx;
-                const by = rect.top + rect.height / 2 - cy;
-                const dist = Math.max(1, Math.hypot(bx, by));
-                b.shiftX += (bx / dist) * 340;
-                b.dropVy += (by / dist) * 18 + 7;
-                b.rotV *= 3.4;
-              });
-
-              // Obliterate all active ships and Motherships in the 4D center detonation
-              if (bgNetwork && bgNetwork.damageFleetInRadius) {
-                bgNetwork.damageFleetInRadius(cx, cy, maxDiag * 1.25, 999);
               }
             }
 
-            // Render expanding 4D detonation shockwaves, shards, plasma sparks & glitch slices
             if (ctxOverlay) {
               if (eProgress < 0.14) {
-                ctxOverlay.fillStyle = `rgba(255, 255, 255, ${(0.85 * (1 - eProgress / 0.14)).toFixed(2)})`;
+                ctxOverlay.fillStyle = `rgba(255, 255, 255, ${(0.88 * (1 - eProgress / 0.14)).toFixed(2)})`;
                 ctxOverlay.fillRect(0, 0, width, height);
               }
 
-              const waveR = Math.pow(eProgress, 0.65) * maxDiag * 1.35;
-              ctxOverlay.beginPath();
-              ctxOverlay.arc(cx, cy, waveR, 0, Math.PI * 2);
-              ctxOverlay.strokeStyle = '#ff0000';
-              ctxOverlay.lineWidth = Math.max(2, 18 * (1 - eProgress));
-              ctxOverlay.stroke();
+              // Expanding multi-ring 4D shockwaves
+              const maxBlastR = Math.hypot(width, height) * 0.72;
+              for (let ring = 0; ring < 3; ring++) {
+                const rProg = Math.max(0, eProgress - ring * 0.09);
+                const radius = rProg * maxBlastR;
+                const alpha = Math.max(0, 1 - rProg * 1.15);
+                if (alpha > 0.02) {
+                  drawTesseractGlyph(
+                    ctxOverlay,
+                    centerX,
+                    centerY,
+                    radius,
+                    elapsed * 0.008 * (ring % 2 === 0 ? 1 : -1),
+                    alpha
+                  );
+                  ctxOverlay.beginPath();
+                  ctxOverlay.arc(centerX, centerY, radius * 1.08, 0, Math.PI * 2);
+                  ctxOverlay.strokeStyle =
+                    ring % 2 === 0
+                      ? `rgba(255, 0, 0, ${alpha.toFixed(2)})`
+                      : `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+                  ctxOverlay.lineWidth = 3 * alpha;
+                  ctxOverlay.stroke();
+                }
+              }
 
-              ctxOverlay.beginPath();
-              ctxOverlay.arc(cx, cy, waveR * 0.88, 0, Math.PI * 2);
-              ctxOverlay.strokeStyle = '#ffffff';
-              ctxOverlay.lineWidth = Math.max(1.5, 8 * (1 - eProgress));
-              ctxOverlay.stroke();
-
-              drawTesseractGlyph(ctxOverlay, cx, cy, waveR * 0.65, eProgress * Math.PI * 3, 1 - eProgress * 0.7);
-
+              // Render explosion particles & tumbling shards
               for (let i = explosionParticles.length - 1; i >= 0; i--) {
                 const pt = explosionParticles[i];
                 pt.x += pt.vx;
                 pt.y += pt.vy;
-                pt.vx *= 0.96;
-                pt.vy *= 0.96;
+                pt.vx *= 0.965;
+                pt.vy *= 0.965;
                 pt.life -= pt.decay;
                 if (pt.life <= 0) {
                   explosionParticles.splice(i, 1);
@@ -4811,109 +4969,757 @@
                 ctxOverlay.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
               }
 
-              for (let s = 0; s < explosionShards.length; s++) {
-                const sh = explosionShards[s];
+              for (let i = 0; i < explosionShards.length; i++) {
+                const sh = explosionShards[i];
                 sh.x += sh.vx;
                 sh.y += sh.vy;
+                sh.vx *= 0.97;
+                sh.vy *= 0.97;
                 sh.rot += sh.rotV;
                 ctxOverlay.save();
                 ctxOverlay.translate(sh.x, sh.y);
                 ctxOverlay.rotate(sh.rot);
                 ctxOverlay.globalAlpha = Math.max(0, 1 - eProgress * 0.85);
-                ctxOverlay.strokeStyle = sh.isCrimson ? '#ff0000' : '#ffffff';
-                ctxOverlay.lineWidth = 2;
-                ctxOverlay.strokeRect(-sh.size / 2, -sh.size / 2, sh.size, sh.size);
+                ctxOverlay.fillStyle = '#000000';
+                ctxOverlay.fillRect(-sh.w / 2, -sh.h / 2, sh.w, sh.h);
+                ctxOverlay.strokeStyle = sh.isWhite ? '#ffffff' : '#ff0000';
+                ctxOverlay.lineWidth = 1.8;
+                ctxOverlay.strokeRect(-sh.w / 2, -sh.h / 2, sh.w, sh.h);
                 ctxOverlay.restore();
               }
               ctxOverlay.globalAlpha = 1;
 
               // Extreme raster tear bands & panic codes
-              const sliceCount = Math.floor(14 * glitchIntensity);
-              for (let sl = 0; sl < sliceCount; sl++) {
+              for (let t = 0; t < 16; t++) {
                 ctxOverlay.fillStyle =
-                  Math.random() < 0.5 ? 'rgba(255, 0, 0, 0.34)' : 'rgba(255, 255, 255, 0.28)';
+                  Math.random() < 0.55 ? 'rgba(255, 0, 0, 0.34)' : 'rgba(255, 255, 255, 0.26)';
                 ctxOverlay.fillRect(
-                  Math.random() * width * 0.3,
+                  Math.random() * width * 0.35,
                   Math.random() * height,
-                  width * (0.35 + Math.random() * 0.65),
-                  3 + Math.random() * 28
+                  width * (0.3 + Math.random() * 0.7),
+                  3 + Math.random() * 26
                 );
               }
 
               if (Math.random() < 0.8) {
-                const pCode = explosionPanicCodes[Math.floor(Math.random() * explosionPanicCodes.length)];
+                const panic =
+                  explosionPanicCodes[Math.floor(Math.random() * explosionPanicCodes.length)];
                 ctxOverlay.font = 'bold 14px "JetBrains Mono", monospace';
-                ctxOverlay.fillStyle = Math.random() < 0.5 ? '#ff0000' : '#ffffff';
-                ctxOverlay.fillText(pCode, Math.random() * (width - 180), Math.random() * height);
+                ctxOverlay.fillStyle = Math.random() < 0.55 ? '#ff0000' : '#ffffff';
+                ctxOverlay.fillText(
+                  panic,
+                  Math.random() * Math.max(40, width - 220),
+                  Math.random() * height
+                );
               }
             }
 
-            // Corrupt visible text nodes dynamically during the detonation storm
-            explosionTextBackups.forEach((origVal, tNode) => {
+            if (hudClock && Math.random() < 0.75) {
+              hudClock.textContent =
+                explosionPanicCodes[Math.floor(Math.random() * explosionPanicCodes.length)];
+            }
+
+            explosionTextBackups.forEach((origVal, textNode) => {
               if (Math.random() < 0.65) {
-                let garbled = '';
+                let glitched = '';
                 for (let c = 0; c < origVal.length; c++) {
                   const ch = origVal[c];
-                  garbled +=
-                    ch !== ' ' && Math.random() < 0.45
-                      ? explosionGlyphs[Math.floor(Math.random() * explosionGlyphs.length)]
-                      : ch;
+                  if (ch !== ' ' && ch !== '\n' && Math.random() < 0.45) {
+                    glitched +=
+                      explosionGlyphs[Math.floor(Math.random() * explosionGlyphs.length)];
+                  } else {
+                    glitched += ch;
+                  }
                 }
-                tNode.nodeValue = garbled;
+                textNode.nodeValue = glitched;
               }
             });
 
-            // Extreme 3D perspective warp, chromatic split, contrast inversion & violent camera shake
-            const shakeMag = Math.max(22, (1 - eProgress * 0.45) * 74);
             if (portfolioUi && !isBgOnlyMode) {
-              const sx = ((Math.random() - 0.5) * shakeMag).toFixed(1);
-              const sy = ((Math.random() - 0.5) * shakeMag).toFixed(1);
-              const skewX = ((Math.random() - 0.5) * 15).toFixed(2);
-              const skewY = ((Math.random() - 0.5) * 6).toFixed(2);
-              const rotX = ((Math.random() - 0.5) * 11).toFixed(2);
-              const rotY = ((Math.random() - 0.5) * 13).toFixed(2);
-              const scale = (1 + (Math.random() - 0.45) * 0.09).toFixed(4);
-              portfolioUi.style.transform = `perspective(800px) rotateX(${rotX}deg) rotateY(${rotY}deg) translate3d(${sx}px, ${sy}px, 0) skew(${skewX}deg, ${skewY}deg) scale(${scale})`;
-
-              const splitX = (8 + Math.random() * 14).toFixed(1);
-              const splitY = ((Math.random() - 0.5) * 12).toFixed(1);
-              const invertStr = Math.random() < 0.45 ? ' invert(1)' : '';
-              portfolioUi.style.filter = `drop-shadow(${-splitX}px ${-splitY}px 0 #ff0000) drop-shadow(${splitX}px ${splitY}px 0 #ffffff) contrast(175%)${invertStr}`;
-            }
-            if (bgCanvas) {
-              const bx = ((Math.random() - 0.5) * shakeMag * 1.1).toFixed(1);
-              const by = ((Math.random() - 0.5) * shakeMag * 1.1).toFixed(1);
-              const bSkew = ((Math.random() - 0.5) * 10).toFixed(2);
-              bgCanvas.style.transform = `translate3d(${bx}px, ${by}px, 0) skewX(${bSkew}deg) scale(${(1 + Math.random() * 0.06).toFixed(3)})`;
-              bgCanvas.style.filter = Math.random() < 0.4 ? 'invert(1) contrast(200%)' : 'contrast(160%)';
-            }
-            if (toggleBgBtn) {
-              const tx = ((Math.random() - 0.5) * 38).toFixed(1);
-              const ty = ((Math.random() - 0.5) * 38).toFixed(1);
-              toggleBgBtn.style.transform = `translate3d(${tx}px, ${ty}px, 0) skewX(${((Math.random() - 0.5) * 22).toFixed(1)}deg)`;
-              toggleBgBtn.style.filter = Math.random() < 0.45 ? 'invert(1)' : '';
+              const sx = ((Math.random() - 0.5) * 48 * (1 - eProgress * 0.4)).toFixed(1);
+              const sy = ((Math.random() - 0.5) * 34 * (1 - eProgress * 0.4)).toFixed(1);
+              const skew = ((Math.random() - 0.5) * 12).toFixed(2);
+              const split = (6 + Math.random() * 10).toFixed(1);
+              portfolioUi.style.transform = `translate3d(${sx}px, ${sy}px, 0) skewX(${skew}deg)`;
+              portfolioUi.style.filter = `drop-shadow(${-split}px 0 0 #ff0000) drop-shadow(${split}px 0 0 #ffffff) contrast(175%)${
+                Math.random() < 0.38 ? ' invert(1)' : ''
+              }`;
             }
 
             requestAnimationFrame(runMeltdownFrame);
             return;
           }
 
-          // PHASE 6: System Blackout
+          // PHASE 6: Brief Total #000000 System Blackout Before Kernel Recovery
           if (elapsed < blackoutEnd) {
             bgGlitchIntensity = 0;
             if (ctxOverlay) {
               ctxOverlay.fillStyle = '#000000';
               ctxOverlay.fillRect(0, 0, width, height);
             }
-            canvas.style.opacity = '0';
+            if (portfolioUi) {
+              portfolioUi.style.transform = '';
+              portfolioUi.style.filter = '';
+            }
+            if (bgCanvas) {
+              bgCanvas.style.transform = '';
+            }
             requestAnimationFrame(runMeltdownFrame);
             return;
           }
 
-          // PHASE 7: Automated Kernel Recovery / System Reboot
-          if (elapsed < rebootEnd) {
-            const rProgress = (elapsed - blackoutEnd) / (rebootEnd - blackoutEnd);
+          // PHASE 7: Automated Kernel Recovery / System Reboot (with 10% glitch breach at 99%)
+          if (elapsed < rebootEnd || isRebootGlitchTriggered) {
+            const rProgress = Math.min(1, (elapsed - blackoutEnd) / (rebootEnd - blackoutEnd));
             const pct = Math.min(100, Math.floor(rProgress * 100));
+
+            if (pct >= 99 && !reboot99Rolled) {
+              reboot99Rolled = true;
+              if (Math.random() < 0.1) {
+                isRebootGlitchTriggered = true;
+                breachStartTime = now;
+                breachDiveStartX = Math.random() < 0.5 ? 28 : width - size - 28;
+                breachDiveStartY = 24;
+                posX = breachDiveStartX;
+                posY = breachDiveStartY;
+                canvas.style.opacity = '1';
+                canvas.style.zIndex = '60';
+                if (overlay) {
+                  overlay.classList.remove('hidden');
+                  overlay.style.zIndex = '65';
+                }
+                if (rebootLogs) {
+                  const errLine = document.createElement('div');
+                  errLine.className = 'text-crimson font-bold animate-pulse';
+                  errLine.textContent = '> [0x99] CRITICAL_BREACH // TESSERACT OVERRIDE DETECTED!';
+                  rebootLogs.appendChild(errLine);
+                }
+              }
+            }
+
+            if (isRebootGlitchTriggered) {
+              const bElapsed = now - breachStartTime;
+              const diveDuration = 580;
+              const hudChargeDuration = 1650;
+              const shatterDuration = 1350;
+              const postGlitchDuration = 1050;
+              const chargeEndTime = diveDuration + hudChargeDuration;
+              const shatterEndTime = chargeEndTime + shatterDuration;
+              const totalBreachDuration = shatterEndTime + postGlitchDuration;
+
+              const targetCenterX = width / 2 - size / 2;
+              const targetCenterY = height / 2 - size / 2;
+
+              // Step 7A: Tesseract appears and dives onto the 99% Reboot HUD
+              if (bElapsed < diveDuration) {
+                const dProg = bElapsed / diveDuration;
+                const easeIn = dProg * dProg;
+                posX = breachDiveStartX + (targetCenterX - breachDiveStartX) * easeIn;
+                posY = breachDiveStartY + (targetCenterY - breachDiveStartY) * easeIn;
+                spinBoost = 0.55 + dProg * 0.75;
+                pulseEnergy = 1.2 + dProg * 0.5;
+
+                if (rebootBar) rebootBar.style.width = '99%';
+                if (rebootPercent) rebootPercent.textContent = '99% // ERR';
+                if (rebootCard) {
+                  const jx = ((Math.random() - 0.5) * 14 * dProg).toFixed(1);
+                  const jy = ((Math.random() - 0.5) * 10 * dProg).toFixed(1);
+                  rebootCard.style.transform = `translate3d(${jx}px, ${jy}px, 0) skewX(${((Math.random() - 0.5) * 4).toFixed(1)}deg)`;
+                  rebootCard.style.borderColor = Math.random() < 0.5 ? '#ff0000' : '#ffffff';
+                }
+                if (ctxOverlay) {
+                  const cx = posX + size / 2;
+                  const cy = posY + size / 2;
+                  drawTesseractGlyph(ctxOverlay, cx, cy, 52 + dProg * 32, bElapsed * 0.015, 0.85);
+                  // Lock-on vector line to HUD core
+                  ctxOverlay.beginPath();
+                  ctxOverlay.moveTo(cx, cy);
+                  ctxOverlay.lineTo(width / 2, height / 2);
+                  ctxOverlay.strokeStyle = 'rgba(255, 0, 0, 0.65)';
+                  ctxOverlay.lineWidth = 1.5;
+                  ctxOverlay.setLineDash([6, 5]);
+                  ctxOverlay.stroke();
+                  ctxOverlay.setLineDash([]);
+                }
+                requestAnimationFrame(runMeltdownFrame);
+                return;
+              }
+
+              // Step 7B: Intense 4D Tesseract Charge-Up on top of the Reboot HUD before shattering it
+              if (bElapsed < chargeEndTime) {
+                const cProg = (bElapsed - diveDuration) / hudChargeDuration;
+                const easeCharge = cProg * cProg;
+                const cx = width / 2;
+                const cy = height / 2;
+
+                const cardRect = rebootCard
+                  ? rebootCard.getBoundingClientRect()
+                  : { left: width * 0.25, top: height * 0.3, width: width * 0.5, height: height * 0.35 };
+
+                // Pre-generate jagged stress fracture lines radiating across the Reboot HUD
+                if (!hudCracksGenerated) {
+                  hudCracksGenerated = true;
+                  const crackCount = 18;
+                  for (let k = 0; k < crackCount; k++) {
+                    const baseAng = (k / crackCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+                    const maxLen = Math.hypot(cardRect.width * 0.52, cardRect.height * 0.52) * (0.65 + Math.random() * 0.45);
+                    const steps = 6;
+                    const pts = [{ x: cx, y: cy }];
+                    let curR = 0;
+                    let curA = baseAng;
+                    for (let s = 1; s <= steps; s++) {
+                      curR = (s / steps) * maxLen;
+                      curA += (Math.random() - 0.5) * 0.38;
+                      pts.push({
+                        x: cx + Math.cos(curA) * curR,
+                        y: cy + Math.sin(curA) * curR,
+                      });
+                    }
+                    hudCrackLines.push({
+                      points: pts,
+                      isWhite: k % 3 === 0,
+                      threshold: (k / crackCount) * 0.55,
+                    });
+                  }
+                }
+
+                // Tesseract hovers over the HUD core and vibrates violently as 4D energy builds
+                const vib = 2 + easeCharge * 18;
+                posX = targetCenterX + (Math.random() - 0.5) * vib;
+                posY = targetCenterY + (Math.random() - 0.5) * vib;
+                spinBoost = 0.85 + easeCharge * 1.35;
+                pulseEnergy = 1.5 + easeCharge * 1.4;
+
+                if (rebootBar) rebootBar.style.width = '99%';
+                if (rebootPercent) {
+                  rebootPercent.textContent = cProg > 0.72 && Math.random() < 0.5 ? 'OVERLOAD // 99.9%' : '99% // ERR';
+                }
+                if (rebootCard) {
+                  const jx = ((Math.random() - 0.5) * (10 + easeCharge * 28)).toFixed(1);
+                  const jy = ((Math.random() - 0.5) * (8 + easeCharge * 20)).toFixed(1);
+                  const skew = ((Math.random() - 0.5) * (3 + easeCharge * 9)).toFixed(2);
+                  const split = (2 + easeCharge * 8).toFixed(1);
+                  rebootCard.style.transform = `translate3d(${jx}px, ${jy}px, 0) skewX(${skew}deg) scale(${(1 + easeCharge * 0.045).toFixed(3)})`;
+                  rebootCard.style.borderColor = Math.random() < 0.55 ? '#ff0000' : '#ffffff';
+                  rebootCard.style.filter = `drop-shadow(${-split}px 0 0 #ff0000) drop-shadow(${split}px 0 0 #ffffff)`;
+                }
+
+                if (ctxOverlay) {
+                  // Radial crimson & white energy core aura building around the tesseract
+                  const coreRadius = 36 + easeCharge * 120;
+                  const auraGrad = ctxOverlay.createRadialGradient(cx, cy, 4, cx, cy, coreRadius);
+                  auraGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.35 + easeCharge * 0.55).toFixed(2)})`);
+                  auraGrad.addColorStop(0.45, `rgba(255, 0, 0, ${(0.28 + easeCharge * 0.45).toFixed(2)})`);
+                  auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                  ctxOverlay.fillStyle = auraGrad;
+                  ctxOverlay.beginPath();
+                  ctxOverlay.arc(cx, cy, coreRadius, 0, Math.PI * 2);
+                  ctxOverlay.fill();
+
+                  // 4 collapsing & counter-rotating 4D hypercube containment glyphs
+                  for (let r = 0; r < 4; r++) {
+                    const ringBase = 175 - r * 32;
+                    const ringR = Math.max(16, ringBase * (1 - easeCharge * 0.72));
+                    drawTesseractGlyph(
+                      ctxOverlay,
+                      cx,
+                      cy,
+                      ringR,
+                      bElapsed * (0.007 + r * 0.002) * (r % 2 === 0 ? 1 : -1),
+                      0.4 + easeCharge * 0.58
+                    );
+                  }
+
+                  // Progressive glowing fracture cracks spreading across the Reboot HUD
+                  for (let k = 0; k < hudCrackLines.length; k++) {
+                    const crack = hudCrackLines[k];
+                    if (cProg < crack.threshold) continue;
+                    const localProg = Math.min(1, (cProg - crack.threshold) / Math.max(0.15, 1 - crack.threshold));
+                    const segCount = Math.max(1, Math.floor(localProg * (crack.points.length - 1)));
+                    ctxOverlay.beginPath();
+                    ctxOverlay.moveTo(crack.points[0].x, crack.points[0].y);
+                    for (let s = 1; s <= segCount; s++) {
+                      ctxOverlay.lineTo(crack.points[s].x, crack.points[s].y);
+                    }
+                    ctxOverlay.strokeStyle = crack.isWhite ? '#ffffff' : '#ff0000';
+                    ctxOverlay.lineWidth = 1.4 + easeCharge * 2.2;
+                    ctxOverlay.stroke();
+                  }
+
+                  // High-voltage lightning arcs snapping from the tesseract to the Reboot HUD corners & edges
+                  const arcCount = 2 + Math.floor(easeCharge * 4);
+                  for (let a = 0; a < arcCount; a++) {
+                    const targetX =
+                      Math.random() < 0.5
+                        ? Math.random() < 0.5
+                          ? cardRect.left
+                          : cardRect.left + cardRect.width
+                        : cardRect.left + Math.random() * cardRect.width;
+                    const targetY =
+                      Math.random() < 0.5
+                        ? Math.random() < 0.5
+                          ? cardRect.top
+                          : cardRect.top + cardRect.height
+                        : cardRect.top + Math.random() * cardRect.height;
+
+                    ctxOverlay.beginPath();
+                    ctxOverlay.moveTo(cx, cy);
+                    const steps = 4;
+                    for (let s = 1; s < steps; s++) {
+                      const t = s / steps;
+                      ctxOverlay.lineTo(
+                        cx + (targetX - cx) * t + (Math.random() - 0.5) * 34,
+                        cy + (targetY - cy) * t + (Math.random() - 0.5) * 34
+                      );
+                    }
+                    ctxOverlay.lineTo(targetX, targetY);
+                    ctxOverlay.strokeStyle = Math.random() < 0.55 ? '#ff0000' : '#ffffff';
+                    ctxOverlay.lineWidth = 1.4 + easeCharge * 1.6;
+                    ctxOverlay.stroke();
+                  }
+
+                  // Spawn inward-spiraling plasma streams drawn from the HUD perimeter into the tesseract
+                  const spawnBatch = 4 + Math.floor(easeCharge * 6);
+                  for (let p = 0; p < spawnBatch; p++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const dist = 120 + Math.random() * 190;
+                    hudChargeParticles.push({
+                      x: cx + Math.cos(ang) * dist,
+                      y: cy + Math.sin(ang) * dist,
+                      prevX: cx + Math.cos(ang) * dist,
+                      prevY: cy + Math.sin(ang) * dist,
+                      isWhite: Math.random() < 0.48,
+                    });
+                  }
+
+                  for (let i = hudChargeParticles.length - 1; i >= 0; i--) {
+                    const cp = hudChargeParticles[i];
+                    const dx = cx - cp.x;
+                    const dy = cy - cp.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d < 14) {
+                      hudChargeParticles.splice(i, 1);
+                      continue;
+                    }
+                    cp.prevX = cp.x;
+                    cp.prevY = cp.y;
+                    const pullSpd = 7 + easeCharge * 15;
+                    const nx = dx / d;
+                    const ny = dy / d;
+                    // Swirl + inward pull
+                    cp.x += nx * pullSpd - ny * (2.5 + easeCharge * 4);
+                    cp.y += ny * pullSpd + nx * (2.5 + easeCharge * 4);
+
+                    ctxOverlay.beginPath();
+                    ctxOverlay.moveTo(cp.prevX, cp.prevY);
+                    ctxOverlay.lineTo(cp.x, cp.y);
+                    ctxOverlay.strokeStyle = cp.isWhite ? '#ffffff' : '#ff0000';
+                    ctxOverlay.lineWidth = 1.5 + easeCharge * 1.5;
+                    ctxOverlay.stroke();
+                  }
+
+                  // Charge-up warning telemetry readout
+                  if (Math.random() < 0.7) {
+                    ctxOverlay.font = 'bold 12px "JetBrains Mono", monospace';
+                    ctxOverlay.fillStyle = Math.random() < 0.55 ? '#ff0000' : '#ffffff';
+                    ctxOverlay.fillText(
+                      cProg > 0.65 ? '4D_CORE_CRITICAL // RUPTURE_IMMINENT' : 'CHARGING_4D_SINGULARITY...',
+                      cx - 135 + (Math.random() - 0.5) * 16,
+                      cardRect.top - 16 + (Math.random() - 0.5) * 8
+                    );
+                  }
+                }
+
+                requestAnimationFrame(runMeltdownFrame);
+                return;
+              }
+
+              // Step 7C: High-Intensity Shatter of the Reboot HUD into 3D-tumbling shards, text fragments & rays
+              if (bElapsed < shatterEndTime) {
+                const sProg = (bElapsed - chargeEndTime) / shatterDuration;
+
+                if (!hudShattered) {
+                  hudShattered = true;
+                  const cardRect = rebootCard
+                    ? rebootCard.getBoundingClientRect()
+                    : { left: width * 0.25, top: height * 0.3, width: width * 0.5, height: height * 0.35 };
+
+                  if (rebootCard) {
+                    rebootCard.style.opacity = '0';
+                    rebootCard.style.filter = '';
+                  }
+
+                  const centerX = cardRect.left + cardRect.width / 2;
+                  const centerY = cardRect.top + cardRect.height / 2;
+
+                  // 1. Spawn 64 jagged polygonal HUD armor shards (8x8 grid with randomized vertices & 3D tumble)
+                  const cols = 8;
+                  const rows = 8;
+                  const cellW = Math.max(20, cardRect.width / cols);
+                  const cellH = Math.max(16, cardRect.height / rows);
+
+                  for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                      const sx = cardRect.left + (c + 0.5) * cellW;
+                      const sy = cardRect.top + (r + 0.5) * cellH;
+                      const outAng = Math.atan2(sy - centerY, sx - centerX) + (Math.random() - 0.5) * 0.45;
+                      const distRatio = Math.hypot(sx - centerX, sy - centerY) / Math.max(1, Math.hypot(cardRect.width / 2, cardRect.height / 2));
+                      const spd = (11 + Math.random() * 26) * (1.25 - distRatio * 0.45);
+                      const hw = cellW * (0.65 + Math.random() * 0.45);
+                      const hh = cellH * (0.65 + Math.random() * 0.45);
+
+                      hudShards.push({
+                        x: sx,
+                        y: sy,
+                        verts: [
+                          { x: -hw * (0.7 + Math.random() * 0.5), y: -hh * (0.7 + Math.random() * 0.5) },
+                          { x: hw * (0.7 + Math.random() * 0.5), y: -hh * (0.6 + Math.random() * 0.6) },
+                          { x: hw * (0.6 + Math.random() * 0.6), y: hh * (0.7 + Math.random() * 0.5) },
+                          { x: -hw * (0.7 + Math.random() * 0.5), y: hh * (0.6 + Math.random() * 0.6) },
+                        ],
+                        vx: Math.cos(outAng) * spd,
+                        vy: Math.sin(outAng) * spd - (3 + Math.random() * 5),
+                        rot: (Math.random() - 0.5) * 0.6,
+                        rotV: (Math.random() - 0.5) * 0.42,
+                        flipPhase: Math.random() * Math.PI * 2,
+                        flipSpeed: 0.14 + Math.random() * 0.24,
+                        isCrimsonBorder: (r + c) % 2 === 0,
+                        hasCircuitLine: Math.random() < 0.55,
+                      });
+                    }
+                  }
+
+                  // 2. Spawn 28 shattered HUD telemetry text fragments ripped from the reboot screen
+                  const brokenLabels = [
+                    '99% // ERR',
+                    'CRITICAL_FAULT',
+                    '0x4D_BEAM',
+                    'INTEGRITY_0%',
+                    '[0x99]',
+                    'COMPROMISED',
+                    '0xFF0000',
+                    'BREACH',
+                    'KERNEL_LOST',
+                    'SHATTER_4D',
+                    'SYS_FAULT',
+                    'VOID_ERR',
+                  ];
+                  for (let tf = 0; tf < 28; tf++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = 8 + Math.random() * 22;
+                    hudTextFragments.push({
+                      text: brokenLabels[tf % brokenLabels.length],
+                      x: centerX + (Math.random() - 0.5) * cardRect.width * 0.7,
+                      y: centerY + (Math.random() - 0.5) * cardRect.height * 0.7,
+                      vx: Math.cos(ang) * spd,
+                      vy: Math.sin(ang) * spd - 2,
+                      rot: (Math.random() - 0.5) * 0.5,
+                      rotV: (Math.random() - 0.5) * 0.25,
+                      isCrimson: Math.random() < 0.55,
+                    });
+                  }
+
+                  // 3. Spawn 26 radial shatter rays across the entire viewport
+                  for (let ry = 0; ry < 26; ry++) {
+                    const ang = (ry / 26) * Math.PI * 2 + (Math.random() - 0.5) * 0.15;
+                    hudShatterRays.push({
+                      angle: ang,
+                      length: Math.max(width, height) * (0.55 + Math.random() * 0.55),
+                      width: 1.5 + Math.random() * 4.5,
+                      isWhite: ry % 3 === 0,
+                    });
+                  }
+
+                  // 4. Spawn 220 high-velocity streaking plasma sparks
+                  for (let sp = 0; sp < 220; sp++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = 7 + Math.random() * 34;
+                    hudShatterSparks.push({
+                      x: centerX + (Math.random() - 0.5) * 30,
+                      y: centerY + (Math.random() - 0.5) * 30,
+                      prevX: centerX,
+                      prevY: centerY,
+                      vx: Math.cos(ang) * spd,
+                      vy: Math.sin(ang) * spd,
+                      size: 1.8 + Math.random() * 4.2,
+                      life: 1,
+                      decay: 0.015 + Math.random() * 0.018,
+                      isWhite: Math.random() < 0.48,
+                    });
+                  }
+
+                  velX = (Math.random() < 0.5 ? -1 : 1) * 5.8;
+                  velY = -4.6;
+                  spinBoost = 1.65;
+                  pulseEnergy = 2.4;
+                }
+
+                // Violent screen recoil shake during initial shatter impact
+                if (rebootScreen) {
+                  if (sProg < 0.35) {
+                    const shakeAmp = (1 - sProg / 0.35) * 28;
+                    const rx = ((Math.random() - 0.5) * shakeAmp).toFixed(1);
+                    const ry = ((Math.random() - 0.5) * shakeAmp).toFixed(1);
+                    rebootScreen.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+                  } else {
+                    rebootScreen.style.transform = '';
+                  }
+                }
+
+                posX += velX;
+                posY += velY;
+                velX *= 0.96;
+                velY *= 0.96;
+
+                if (ctxOverlay) {
+                  const blastCx = width / 2;
+                  const blastCy = height / 2;
+
+                  // Blinding white -> crimson strobe detonation flash
+                  if (sProg < 0.22) {
+                    const flashAlpha = 1 - sProg / 0.22;
+                    ctxOverlay.fillStyle =
+                      sProg < 0.08
+                        ? `rgba(255, 255, 255, ${(0.95 * flashAlpha).toFixed(2)})`
+                        : `rgba(255, 0, 0, ${(0.55 * flashAlpha).toFixed(2)})`;
+                    ctxOverlay.fillRect(0, 0, width, height);
+                  }
+
+                  // Radial shatter rays blasting outward
+                  if (sProg < 0.55) {
+                    const rayAlpha = Math.max(0, 1 - sProg / 0.55);
+                    for (let ry = 0; ry < hudShatterRays.length; ry++) {
+                      const ray = hudShatterRays[ry];
+                      const innerR = sProg * 140;
+                      const outerR = Math.min(ray.length, sProg * ray.length * 2.4 + 90);
+                      ctxOverlay.beginPath();
+                      ctxOverlay.moveTo(
+                        blastCx + Math.cos(ray.angle) * innerR,
+                        blastCy + Math.sin(ray.angle) * innerR
+                      );
+                      ctxOverlay.lineTo(
+                        blastCx + Math.cos(ray.angle) * outerR,
+                        blastCy + Math.sin(ray.angle) * outerR
+                      );
+                      ctxOverlay.strokeStyle = ray.isWhite
+                        ? `rgba(255, 255, 255, ${(rayAlpha * 0.85).toFixed(2)})`
+                        : `rgba(255, 0, 0, ${(rayAlpha * 0.9).toFixed(2)})`;
+                      ctxOverlay.lineWidth = ray.width * rayAlpha;
+                      ctxOverlay.stroke();
+                    }
+                  }
+
+                  // Quadruple expanding 4D hypercube shockwaves
+                  const maxShockR = Math.hypot(width, height) * 0.78;
+                  for (let ring = 0; ring < 4; ring++) {
+                    const rProg = Math.max(0, sProg - ring * 0.06);
+                    const shockR = 32 + rProg * maxShockR;
+                    const shockAlpha = Math.max(0, 1 - rProg * 1.15);
+                    if (shockAlpha > 0.02) {
+                      drawTesseractGlyph(
+                        ctxOverlay,
+                        blastCx,
+                        blastCy,
+                        shockR,
+                        rProg * Math.PI * 3.5 * (ring % 2 === 0 ? 1 : -1),
+                        shockAlpha
+                      );
+                      ctxOverlay.beginPath();
+                      ctxOverlay.arc(blastCx, blastCy, shockR * 1.12, 0, Math.PI * 2);
+                      ctxOverlay.strokeStyle =
+                        ring % 2 === 0
+                          ? `rgba(255, 0, 0, ${(shockAlpha * 0.85).toFixed(2)})`
+                          : `rgba(255, 255, 255, ${(shockAlpha * 0.85).toFixed(2)})`;
+                      ctxOverlay.lineWidth = (3.5 - ring * 0.5) * shockAlpha;
+                      ctxOverlay.stroke();
+                    }
+                  }
+
+                  // 64 3D-tumbling polygonal HUD shards
+                  for (let i = 0; i < hudShards.length; i++) {
+                    const sh = hudShards[i];
+                    sh.x += sh.vx;
+                    sh.y += sh.vy;
+                    sh.vx *= 0.985;
+                    sh.vy += 0.42;
+                    sh.rot += sh.rotV;
+                    sh.flipPhase += sh.flipSpeed;
+
+                    const tumbleScale = Math.max(0.18, Math.abs(Math.cos(sh.flipPhase)));
+                    ctxOverlay.save();
+                    ctxOverlay.translate(sh.x, sh.y);
+                    ctxOverlay.rotate(sh.rot);
+                    ctxOverlay.scale(1, tumbleScale);
+                    ctxOverlay.globalAlpha = Math.max(0, 1 - sProg * 0.72);
+
+                    ctxOverlay.beginPath();
+                    ctxOverlay.moveTo(sh.verts[0].x, sh.verts[0].y);
+                    for (let v = 1; v < sh.verts.length; v++) {
+                      ctxOverlay.lineTo(sh.verts[v].x, sh.verts[v].y);
+                    }
+                    ctxOverlay.closePath();
+                    ctxOverlay.fillStyle = '#000000';
+                    ctxOverlay.fill();
+                    ctxOverlay.strokeStyle = sh.isCrimsonBorder ? '#ff0000' : '#ffffff';
+                    ctxOverlay.lineWidth = 2;
+                    ctxOverlay.stroke();
+
+                    if (sh.hasCircuitLine) {
+                      ctxOverlay.beginPath();
+                      ctxOverlay.moveTo(sh.verts[0].x * 0.5, sh.verts[0].y * 0.5);
+                      ctxOverlay.lineTo(sh.verts[2].x * 0.5, sh.verts[2].y * 0.5);
+                      ctxOverlay.strokeStyle = sh.isCrimsonBorder ? '#ffffff' : '#ff0000';
+                      ctxOverlay.lineWidth = 1;
+                      ctxOverlay.stroke();
+                    }
+                    ctxOverlay.restore();
+                  }
+
+                  // 28 flying HUD telemetry text fragments
+                  for (let tf = 0; tf < hudTextFragments.length; tf++) {
+                    const frag = hudTextFragments[tf];
+                    frag.x += frag.vx;
+                    frag.y += frag.vy;
+                    frag.vx *= 0.975;
+                    frag.vy += 0.28;
+                    frag.rot += frag.rotV;
+
+                    ctxOverlay.save();
+                    ctxOverlay.translate(frag.x, frag.y);
+                    ctxOverlay.rotate(frag.rot);
+                    ctxOverlay.globalAlpha = Math.max(0, 1 - sProg * 0.82);
+                    ctxOverlay.font = 'bold 11px "JetBrains Mono", monospace';
+                    ctxOverlay.fillStyle = frag.isCrimson ? '#ff0000' : '#ffffff';
+                    ctxOverlay.fillText(frag.text, -24, 4);
+                    ctxOverlay.restore();
+                  }
+
+                  // 220 streaking plasma sparks
+                  for (let i = hudShatterSparks.length - 1; i >= 0; i--) {
+                    const pt = hudShatterSparks[i];
+                    pt.prevX = pt.x;
+                    pt.prevY = pt.y;
+                    pt.x += pt.vx;
+                    pt.y += pt.vy;
+                    pt.vx *= 0.965;
+                    pt.vy *= 0.965;
+                    pt.life -= pt.decay;
+                    if (pt.life <= 0) {
+                      hudShatterSparks.splice(i, 1);
+                      continue;
+                    }
+                    ctxOverlay.globalAlpha = Math.max(0, pt.life);
+                    ctxOverlay.beginPath();
+                    ctxOverlay.moveTo(pt.prevX, pt.prevY);
+                    ctxOverlay.lineTo(pt.x, pt.y);
+                    ctxOverlay.strokeStyle = pt.isWhite ? '#ffffff' : '#ff0000';
+                    ctxOverlay.lineWidth = pt.size * 0.85;
+                    ctxOverlay.stroke();
+                  }
+                  ctxOverlay.globalAlpha = 1;
+                }
+
+                requestAnimationFrame(runMeltdownFrame);
+                return;
+              }
+
+              // Step 7D: Glitch the site again while returning to the corrupted page
+              if (bElapsed < totalBreachDuration) {
+                const gProg = (bElapsed - shatterEndTime) / postGlitchDuration;
+                bgGlitchIntensity = 2.2 * (1 - gProg * 0.4);
+
+                if (rebootScreen && !rebootScreen.classList.contains('hidden')) {
+                  rebootScreen.style.transform = '';
+                  rebootScreen.classList.add('hidden');
+                  rebootScreen.classList.remove('flex');
+                }
+                if (!isPageCorrupted) {
+                  startCorruptedPageMode();
+                }
+
+                if (ctxOverlay) {
+                  const tears = 16;
+                  for (let t = 0; t < tears; t++) {
+                    ctxOverlay.fillStyle =
+                      Math.random() < 0.55 ? 'rgba(255, 0, 0, 0.36)' : 'rgba(255, 255, 255, 0.28)';
+                    ctxOverlay.fillRect(
+                      Math.random() * width * 0.35,
+                      Math.random() * height,
+                      width * (0.3 + Math.random() * 0.7),
+                      3 + Math.random() * 24
+                    );
+                  }
+                  if (Math.random() < 0.75) {
+                    ctxOverlay.font = 'bold 14px "JetBrains Mono", monospace';
+                    ctxOverlay.fillStyle = Math.random() < 0.5 ? '#ff0000' : '#ffffff';
+                    ctxOverlay.fillText(
+                      '0x99_CONTAINMENT_FAILED // SYS_CORRUPTED',
+                      Math.random() * Math.max(40, width - 320),
+                      Math.random() * height
+                    );
+                  }
+                }
+
+                if (portfolioUi && !isBgOnlyMode) {
+                  const sx = ((Math.random() - 0.5) * 44).toFixed(1);
+                  const sy = ((Math.random() - 0.5) * 32).toFixed(1);
+                  const skew = ((Math.random() - 0.5) * 12).toFixed(2);
+                  const split = (6 + Math.random() * 10).toFixed(1);
+                  portfolioUi.style.transform = `translate3d(${sx}px, ${sy}px, 0) skewX(${skew}deg)`;
+                  portfolioUi.style.filter = `drop-shadow(${-split}px 0 0 #ff0000) drop-shadow(${split}px 0 0 #ffffff) contrast(165%)${
+                    Math.random() < 0.4 ? ' invert(1)' : ''
+                  }`;
+                }
+
+                requestAnimationFrame(runMeltdownFrame);
+                return;
+              }
+
+              // Finish 99% Breach: Return control on the corrupted, glitchy page
+              unlockViewportScroll();
+              explosionTextBackups.clear();
+              breakableBlocks.forEach((b) => {
+                b.el.style.opacity = '';
+              });
+              if (portfolioUi) {
+                portfolioUi.style.filter = '';
+              }
+              if (bgCanvas) {
+                bgCanvas.style.transform = '';
+                bgCanvas.style.filter = '';
+              }
+              if (toggleBgBtn) {
+                toggleBgBtn.style.transform = '';
+                toggleBgBtn.style.filter = '';
+              }
+              if (overlay) {
+                overlay.classList.add('hidden');
+                overlay.style.zIndex = '';
+              }
+              if (rebootScreen) {
+                rebootScreen.style.transform = '';
+                rebootScreen.classList.add('hidden');
+                rebootScreen.classList.remove('flex');
+              }
+              if (rebootCard) {
+                rebootCard.style.opacity = '1';
+                rebootCard.style.transform = '';
+                rebootCard.style.filter = '';
+              }
+              if (rebootLogs) rebootLogs.innerHTML = '';
+              if (rebootBar) rebootBar.style.width = '0%';
+              if (rebootPercent) rebootPercent.textContent = '0%';
+
+              canvas.style.opacity = '1';
+              canvas.style.zIndex = '';
+              velX = -1.65;
+              velY = 1.25;
+              spinBoost = 0.32;
+              pulseEnergy = 1.1;
+              isLaserMode = false;
+              triggerTesseractGlitchSpeech();
+              return;
+            }
 
             if (rebootScreen) {
               rebootScreen.classList.remove('hidden');
@@ -4936,6 +5742,7 @@
           }
 
           // COMPLETE: Restore all broken DOM elements and resume normal operation
+          stopCorruptedPageMode();
           bgGlitchIntensity = 0;
           unlockViewportScroll();
           explosionTextBackups.forEach((origVal, textNode) => {
@@ -4976,6 +5783,10 @@
           if (rebootScreen) {
             rebootScreen.classList.add('hidden');
             rebootScreen.classList.remove('flex');
+          }
+          if (rebootCard) {
+            rebootCard.style.opacity = '1';
+            rebootCard.style.transform = '';
           }
           if (rebootLogs) rebootLogs.innerHTML = '';
           if (rebootBar) rebootBar.style.width = '0%';
@@ -5395,6 +6206,7 @@
               }
               posX += velX;
               posY += velY;
+              // Vaporize any dot or ship touched directly while flying
               spinBoost = 0.34;
               pulseEnergy = 0.85;
 
