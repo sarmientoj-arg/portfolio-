@@ -458,6 +458,13 @@
         liveUrl: 'https://sarmientoj-arg.github.io/space/',
       },
       {
+        title: 'sim2',
+        category: 'Sims',
+        description: 'Interactive simulation.',
+        tags: ['Simulation'],
+        liveUrl: 'https://sarmientoj-arg.github.io/portfolio-/sim2',
+      },
+      {
         title: 'game1',
         category: 'Games',
         description: 'Interactive browser game.',
@@ -479,6 +486,7 @@
     let isShipsEnabled = true;
     let isPageCorrupted = false;
     let corruptedPageInterval = null;
+    let mercyRebootTimer = null;
     let corruptedPageSnapshot = [];
     let corruptedTextSnapshot = new Map();
     let toastTimeout = null;
@@ -685,6 +693,10 @@
      * Restores all mutated DOM styles and text when a clean 100% system reboot completes.
      */
     function stopCorruptedPageMode() {
+      if (mercyRebootTimer) {
+        clearTimeout(mercyRebootTimer);
+        mercyRebootTimer = null;
+      }
       if (!isPageCorrupted) return;
       isPageCorrupted = false;
       bgGlitchIntensity = 0;
@@ -4196,6 +4208,8 @@
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
+      let triggerMercyRebootSequence = null;
+
       const size = 120;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = size * dpr;
@@ -5718,6 +5732,18 @@
               pulseEnergy = 1.1;
               isLaserMode = false;
               triggerTesseractGlitchSpeech();
+
+              // After 5-10 seconds on the corrupted page, the tesseract has mercy and pulls the reboot HUD back up
+              if (mercyRebootTimer) {
+                clearTimeout(mercyRebootTimer);
+              }
+              const mercyDelayMs = 5000 + Math.floor(Math.random() * 5001);
+              mercyRebootTimer = setTimeout(() => {
+                mercyRebootTimer = null;
+                if (isPageCorrupted && !isLaserMode && typeof triggerMercyRebootSequence === 'function') {
+                  triggerMercyRebootSequence();
+                }
+              }, mercyDelayMs);
               return;
             }
 
@@ -5805,6 +5831,155 @@
 
         requestAnimationFrame(runMeltdownFrame);
       }
+
+      /**
+       * Mercy Reboot: After 5-10 seconds of site corruption, the 4D tesseract pulls the
+       * reboot HUD back onto the screen and executes a clean 100% kernel recovery to fix the site.
+       */
+      triggerMercyRebootSequence = function () {
+        if (isLaserMode) return;
+        isLaserMode = true;
+
+        if (activeGlitchCleanup) {
+          activeGlitchCleanup();
+        }
+        if (activeSpeechCleanup) {
+          activeSpeechCleanup();
+        }
+
+        const rebootScreen = document.getElementById('reboot-screen');
+        const rebootCard = document.getElementById('reboot-card');
+        const rebootLogs = document.getElementById('reboot-logs');
+        const rebootBar = document.getElementById('reboot-bar');
+        const rebootPercent = document.getElementById('reboot-percent');
+        const bgCanvas = document.getElementById('bg-canvas');
+
+        if (isBgOnlyMode) {
+          toggleBackgroundView();
+        }
+
+        // Bring tesseract above the reboot HUD as it pulls the recovery terminal back up
+        canvas.style.opacity = '1';
+        canvas.style.zIndex = '60';
+        spinBoost = 0.38;
+        pulseEnergy = 1.25;
+
+        if (rebootScreen) {
+          rebootScreen.style.transform = '';
+          rebootScreen.classList.remove('hidden');
+          rebootScreen.classList.add('flex');
+        }
+        if (rebootCard) {
+          rebootCard.style.opacity = '0';
+          rebootCard.style.filter = '';
+          rebootCard.style.borderColor = '#ff0000';
+          rebootCard.style.transform = 'translate3d(0, 48px, 0) scale(0.92)';
+        }
+        if (rebootLogs) {
+          rebootLogs.innerHTML = '';
+        }
+        if (rebootBar) {
+          rebootBar.style.width = '0%';
+        }
+        if (rebootPercent) {
+          rebootPercent.textContent = '0%';
+        }
+
+        const mercyBootSteps = [
+          '> [0x4D] TESSERACT OVERRIDE SUSPENDED // MERCY_PROTOCOL...',
+          '> [0x01] REASSEMBLING SHATTERED REBOOT HUD MATRIX...',
+          '> [0x02] PURGING CORRUPTED DOM & COLOR VECTORS...',
+          '> [0x03] RESTORING ORIGINAL TEXT & LAYOUT NODES...',
+          '> [0x04] SYSTEM INTEGRITY 100% RESTORED. ONLINE.',
+        ];
+
+        const mercyStart = performance.now();
+        const pullUpDuration = 650;
+        const recoveryDuration = 2600;
+        const totalMercyDuration = pullUpDuration + recoveryDuration;
+        let mercyLoggedStep = 0;
+
+        function runMercyFrame(now) {
+          const elapsed = now - mercyStart;
+
+          // Step 1: Pull the Reboot HUD back up into view
+          if (elapsed < pullUpDuration) {
+            const p = elapsed / pullUpDuration;
+            const easeOut = 1 - Math.pow(1 - p, 3);
+            if (rebootCard) {
+              const offsetY = (1 - easeOut) * 52;
+              const scale = 0.9 + easeOut * 0.1;
+              rebootCard.style.opacity = easeOut.toFixed(2);
+              rebootCard.style.transform = `translate3d(0, ${offsetY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+            }
+            requestAnimationFrame(runMercyFrame);
+            return;
+          }
+
+          // Step 2: Run a clean, un-interrupted 0% -> 100% recovery reboot
+          if (elapsed < totalMercyDuration) {
+            const rProgress = Math.min(1, (elapsed - pullUpDuration) / recoveryDuration);
+            const pct = Math.min(100, Math.floor(rProgress * 100));
+
+            if (rebootCard) {
+              rebootCard.style.opacity = '1';
+              rebootCard.style.transform = '';
+            }
+            if (rebootBar) rebootBar.style.width = `${pct}%`;
+            if (rebootPercent) rebootPercent.textContent = `${pct}%`;
+
+            const targetStep = Math.min(
+              mercyBootSteps.length,
+              Math.floor(rProgress * mercyBootSteps.length) + 1
+            );
+            while (mercyLoggedStep < targetStep && rebootLogs) {
+              const line = document.createElement('div');
+              line.className =
+                mercyLoggedStep === mercyBootSteps.length - 1
+                  ? 'text-crimson font-bold'
+                  : 'text-pure/90';
+              line.textContent = mercyBootSteps[mercyLoggedStep];
+              rebootLogs.appendChild(line);
+              mercyLoggedStep++;
+            }
+
+            requestAnimationFrame(runMercyFrame);
+            return;
+          }
+
+          // Step 3: Complete restoration of the entire site
+          stopCorruptedPageMode();
+          if (portfolioUi) {
+            portfolioUi.style.transform = '';
+            portfolioUi.style.filter = '';
+          }
+          if (bgCanvas) {
+            bgCanvas.style.transform = '';
+            bgCanvas.style.filter = '';
+          }
+          if (rebootScreen) {
+            rebootScreen.style.transform = '';
+            rebootScreen.classList.add('hidden');
+            rebootScreen.classList.remove('flex');
+          }
+          if (rebootCard) {
+            rebootCard.style.opacity = '1';
+            rebootCard.style.transform = '';
+            rebootCard.style.filter = '';
+          }
+          if (rebootLogs) rebootLogs.innerHTML = '';
+          if (rebootBar) rebootBar.style.width = '0%';
+          if (rebootPercent) rebootPercent.textContent = '0%';
+
+          canvas.style.zIndex = '';
+          spinBoost = 0.16;
+          pulseEnergy = 0.7;
+          isLaserMode = false;
+          showToast('System integrity 100% restored.');
+        }
+
+        requestAnimationFrame(runMercyFrame);
+      };
 
       // Trigger random glitch (90%) or rare 4D hyper-laser meltdown (10%) on click
       function handleTesseractActivate(e) {
