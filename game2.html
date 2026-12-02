@@ -1,1 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nut Buster Arcade</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            touch-action: manipulation;
+            user-select: none;
+        }
+        .arcade-font {
+            font-family: 'Fredoka One', cursive, sans-serif;
+        }
+        @keyframes nutSpawn {
+            0% { transform: scale(0) rotate(-15deg) translateY(25px); opacity: 0; filter: blur(6px); }
+            50% { transform: scale(1.2) rotate(8deg) translateY(-8px); opacity: 1; filter: blur(0px); }
+            75% { transform: scale(0.92) rotate(-4deg) translateY(3px); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg) translateY(0); opacity: 1; }
+        }
+        @keyframes popIn {
+            0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+            70% { transform: scale(1.1) rotate(10deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            20% { transform: translate(-3px, 0px) rotate(-5deg); }
+            40% { transform: translate(3px, 2px) rotate(5deg); }
+            60% { transform: translate(-1px, -1px) rotate(0deg); }
+            80% { transform: translate(2px, -2px) rotate(2deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+        @keyframes explode {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.4); opacity: 0.8; }
+            100% { transform: scale(0.2) translateY(50px); opacity: 0; }
+        }
+        @keyframes waterSplash {
+            0% { transform: translate(0, 0) scale(1.2) rotate(0deg); opacity: 1; }
+            100% { transform: translate(var(--dx), var(--dy)) scale(0.3) rotate(180deg); opacity: 0; }
+        }
+        @keyframes waterRipple {
+            0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; border-width: 6px; border-color: #fffbeb; }
+            100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; border-width: 1px; border-color: #fde68a; }
+        }
+        @keyframes whipDollop {
+            0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; box-shadow: 0 0 35px #fffbeb, inset 0 0 20px #fef08a; background: radial-gradient(circle, #ffffff 0%, #fef3c7 100%); }
+            40% { transform: translate(-50%, -50%) scale(1.5); opacity: 1; box-shadow: 0 0 50px #fffbeb; }
+            100% { transform: translate(-50%, calc(-50% + 150px)) scale(1.2, 2.5); opacity: 0; box-shadow: 0 0 20px rgba(254, 243, 199, 0.2); }
+        }
+        @keyframes whipDrip {
+            0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+            35% { transform: translate(var(--dx), var(--dy)) scale(1.3) rotate(15deg); opacity: 1; }
+            100% { transform: translate(var(--dx), calc(var(--dy) + 220px)) scale(0.9, 2.4); opacity: 0; }
+        }
+        @keyframes shellShardAnim {
+            0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: translate(var(--dx), var(--dy)) scale(0.3) rotate(360deg); opacity: 0; }
+        }
+        @keyframes tesseractExpand {
+            0% { transform: translate(-50%, -50%) scale(0.2) rotate(0deg); opacity: 1; }
+            50% { transform: translate(-50%, -50%) scale(1.6) rotate(180deg); opacity: 0.95; }
+            100% { transform: translate(-50%, -50%) scale(3.2) rotate(360deg); opacity: 0; }
+        }
+        @keyframes waterfallFlow {
+            0% { transform: translateY(-100%); opacity: 0.3; }
+            50% { opacity: 0.7; }
+            100% { transform: translateY(500px); opacity: 0.2; }
+        }
+        .waterfall-stream {
+            position: absolute;
+            background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(254, 243, 199, 0.65), rgba(255, 255, 255, 0.95), rgba(253, 230, 138, 0.5), rgba(255, 255, 255, 0));
+            box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.9), 0 0 15px rgba(254, 243, 199, 0.3);
+            animation: waterfallFlow linear infinite;
+        }
+        .animate-water-ripple {
+            animation: waterRipple 0.8s ease-out forwards;
+        }
+        .animate-nut-spawn {
+            animation: nutSpawn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .animate-whip-dollop {
+            animation: whipDollop 1.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+        .animate-whip-drip {
+            animation: whipDrip 1.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+        .hammer-cursor {
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M15 12l-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9'></path><path d='M17.64 15L22 10.64l-6-6L11.64 9'></path></svg>"), auto;
+        }
+    </style>
+</head>
+<body class="text-white min-h-screen flex flex-col items-center justify-between p-4 hammer-cursor">
 
+    <!-- Header / Scoreboard -->
+    <header class="w-full max-w-2xl bg-slate-800/80 backdrop-blur-md border border-slate-700 rounded-2xl p-4 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-amber-500/20 p-3 rounded-xl border border-amber-500/30 text-amber-400 text-2xl">
+                🌰
+            </div>
+            <div>
+                <h1 class="arcade-font text-2xl tracking-wider text-amber-400">Nut Buster</h1>
+                <p class="text-xs text-slate-400">Smash the shells, score big!</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-6 bg-slate-900/60 px-6 py-2.5 rounded-xl border border-slate-700/50">
+            <div class="text-center">
+                <span class="block text-xs uppercase tracking-wider text-slate-400 font-semibold">Score</span>
+                <span id="scoreVal" class="arcade-font text-2xl text-emerald-400">0</span>
+            </div>
+            <div class="w-px h-8 bg-slate-700"></div>
+            <div class="text-center">
+                <span class="block text-xs uppercase tracking-wider text-slate-400 font-semibold">Max Score</span>
+                <span id="highScoreVal" class="arcade-font text-2xl text-yellow-400">0</span>
+            </div>
+            <div class="w-px h-8 bg-slate-700"></div>
+            <div class="text-center">
+                <span class="block text-xs uppercase tracking-wider text-slate-400 font-semibold">Combo</span>
+                <span id="comboVal" class="arcade-font text-xl text-amber-400">1x</span>
+            </div>
+            <div class="w-px h-8 bg-slate-700"></div>
+            <div class="text-center">
+                <span class="block text-xs uppercase tracking-wider text-slate-400 font-semibold">Busted</span>
+                <span id="bustedVal" class="arcade-font text-2xl text-rose-400">0</span>
+            </div>
+            <div class="w-px h-8 bg-slate-700"></div>
+            <div class="flex flex-col items-center">
+                <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Cream FX</span>
+                <button id="creamToggleBtn" onclick="toggleCreamFX()" class="px-2.5 py-0.5 rounded-lg text-xs arcade-font transition-all bg-slate-700 text-slate-400 border border-slate-600 cursor-pointer">OFF</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Outer Wrapper for Game Box + Outside Timer Bar + Outside Shield Panel + Outside Ult Bar -->
+    <div class="w-full max-w-2xl flex flex-col items-center gap-3 my-4 relative">
+        <div class="flex items-center justify-center gap-3 sm:gap-5 w-full">
+            <!-- Left Side Panel (Timer + Vertical Ult Bar) -->
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Vertical Timer Bar (Outside on the left) -->
+                <div class="w-3.5 sm:w-4 h-72 sm:h-80 bg-slate-950/90 border border-slate-700/80 rounded-full overflow-hidden p-0.5 flex flex-col justify-end shadow-xl" title="Time Remaining">
+                    <div id="timerBarFill" class="w-full bg-gradient-to-t from-rose-500 via-orange-500 to-yellow-400 rounded-full transition-all duration-200 shadow-lg shadow-orange-500/50" style="height: 100%;"></div>
+                </div>
+
+                <!-- Vertical Ult Bar -->
+                <div id="ultBarContainer" onclick="toggleUltArm()" class="w-7 sm:w-8 h-72 sm:h-80 bg-slate-900/90 border border-slate-700/80 rounded-xl flex flex-col items-center justify-between py-2 px-1 shadow-xl cursor-pointer transition-all hover:border-purple-500/50" title="Ultimate Charge (Press W or Click when full)">
+                    <span id="ultLabelText" class="text-[8px] text-purple-400 arcade-font font-bold my-1 text-center">0/15</span>
+                    <div class="w-2.5 sm:w-3 flex-1 bg-slate-950 rounded-full overflow-hidden border border-slate-800 flex flex-col justify-end my-1">
+                        <div id="ultBarFill" class="w-full bg-gradient-to-t from-purple-600 via-fuchsia-500 to-amber-400 rounded-full transition-all duration-300 shadow-lg shadow-purple-500/50" style="height: 0%;"></div>
+                    </div>
+                    <span id="ultStatusText" class="text-[8px] text-slate-400 arcade-font">0%</span>
+                </div>
+            </div>
+
+            <!-- Main Game Area -->
+            <main class="w-full flex-1 bg-gradient-to-b from-amber-950/80 via-slate-900 to-slate-950 backdrop-blur-sm border border-amber-800/40 rounded-3xl relative overflow-hidden shadow-2xl flex flex-col items-center justify-center min-h-[420px]">
+                
+                <!-- Optimized Static Background Gradient -->
+                <div class="absolute inset-0 pointer-events-none z-0 bg-gradient-to-t from-amber-100/10 via-transparent to-transparent"></div>
+
+                <!-- Start Screen Overlay -->
+                <div id="startScreen" class="absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+                    <div class="text-6xl mb-4 animate-bounce">🔨🐿️</div>
+                    <h2 class="arcade-font text-4xl text-amber-400 mb-2">Endless Nut Buster</h2>
+                    <p class="text-slate-300 max-w-md mb-8 text-sm">You have 5 seconds to break a nut! Breaking any nut refills your timer bar. Press 'W' or click Ult when charged to deal 10 damage to all nuts on screen!</p>
+                    <button onclick="startGame()" class="arcade-font bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xl px-8 py-4 rounded-2xl shadow-lg shadow-amber-500/25 transition-all transform hover:scale-105 active:scale-95 cursor-pointer">
+                        Start Cracking!
+                    </button>
+                </div>
+
+                <!-- Game Over Screen Overlay -->
+                <div id="gameOverScreen" class="absolute inset-0 z-30 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center hidden">
+                    <div class="text-6xl mb-2 animate-bounce">⏰💥</div>
+                    <h2 class="arcade-font text-4xl text-rose-500 mb-2">Time's Up!</h2>
+                    <p class="text-slate-300 mb-6 text-sm">You ran out of time before cracking the next nut!</p>
+                    <div class="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl mb-6 flex gap-6">
+                        <div>
+                            <span class="block text-xs uppercase text-slate-400">Final Score</span>
+                            <span id="finalScoreVal" class="arcade-font text-2xl text-emerald-400">0</span>
+                        </div>
+                        <div class="w-px bg-slate-800"></div>
+                        <div>
+                            <span class="block text-xs uppercase text-slate-400">Max Score</span>
+                            <span id="finalHighScoreVal" class="arcade-font text-2xl text-yellow-400">0</span>
+                        </div>
+                        <div class="w-px bg-slate-800"></div>
+                        <div>
+                            <span class="block text-xs uppercase text-slate-400">Nuts Busted</span>
+                            <span id="finalBustedVal" class="arcade-font text-2xl text-rose-400">0</span>
+                        </div>
+                    </div>
+                    <button onclick="startGame()" class="arcade-font bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xl px-8 py-4 rounded-2xl shadow-lg shadow-amber-500/25 transition-all transform hover:scale-105 active:scale-95 cursor-pointer">
+                        Play Again
+                    </button>
+                </div>
+
+                <!-- 5x5 Grid Container -->
+                <div class="flex items-center justify-center w-full p-4 relative z-10">
+                    <!-- 5x5 Grid for Nut Spawning -->
+                    <div id="nutGrid" class="grid grid-cols-5 gap-2 sm:gap-3 w-full max-w-md">
+                        <!-- Grid holes generated via JS -->
+                    </div>
+                </div>
+
+                <!-- Floating Feedback Text Container -->
+                <div id="fxContainer" class="absolute inset-0 pointer-events-none z-20 overflow-hidden"></div>
+            </main>
+
+            <!-- Shield Panel (Outside on the right) -->
+            <div class="w-12 sm:w-14 h-72 sm:h-80 bg-slate-900/90 border border-slate-700/80 rounded-2xl flex flex-col items-center justify-between py-3 px-1 shadow-xl shrink-0" title="Active Shields (Max 2)">
+                <span class="text-[10px] sm:text-xs text-cyan-400 arcade-font tracking-tight">SHIELD</span>
+                <div class="flex flex-col gap-3 items-center justify-center flex-1">
+                    <div id="shieldSlot1" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center text-lg transition-all text-slate-700 opacity-30 scale-90">🛡️</div>
+                    <div id="shieldSlot2" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center text-lg transition-all text-slate-700 opacity-30 scale-90">🛡️</div>
+                </div>
+                <span id="shieldValOutside" class="arcade-font text-xs sm:text-sm text-cyan-400">0/2</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Game Logic -->
+    <script>
+        const NUT_TYPES = [
+            { emoji: '🥜', name: 'Peanut', hp: 1, pts: 10, size: 'text-2xl' },
+            { emoji: '🌰', name: 'Hazelnut', hp: 2, pts: 25, size: 'text-3xl' },
+            { emoji: '🌰', name: 'Walnut', hp: 3, pts: 40, size: 'text-3xl' },
+            { emoji: '🥥', name: 'Coconut', hp: 4, pts: 80, size: 'text-4xl' },
+            { emoji: '🗿', name: 'Titan Nut', hp: 10, pts: 350, size: 'text-5xl' },
+            { emoji: '🪐', name: 'Mega Cosmos', hp: 20, pts: 5000, size: 'text-6xl', epic: true }, // 20-click nut giving 5,000 points
+            { emoji: '🥜', name: 'Toxic Red Peanut', hp: 1, pts: -100, size: 'text-2xl', trap: true, duration: 5000, tintRed: true },
+            { emoji: '⏳', name: 'Timer Nut', hp: 50, pts: 10000, size: 'text-5xl', timerNut: true, epic: true }
+        ];
+
+        const gridEl = document.getElementById('nutGrid');
+        const scoreValEl = document.getElementById('scoreVal');
+        const comboValEl = document.getElementById('comboVal');
+        const bustedValEl = document.getElementById('bustedVal');
+        const startScreenEl = document.getElementById('startScreen');
+        const gameOverScreenEl = document.getElementById('gameOverScreen');
+        const fxContainerEl = document.getElementById('fxContainer');
+        const timerBarFillEl = document.getElementById('timerBarFill');
+
+        let score = 0;
+        let combo = 1.0;
+        let nutsBusted = 0;
+        let shields = 0;
+        let ultCharge = 0;
+        let maxUlt = 15;
+        let ultReady = false;
+        let ultArmed = false;
+        let gameActive = false;
+        let spawnInterval = null;
+        let timerInterval = null;
+        let timeLeft = 5.0;
+        let timerSpeedMultiplier = 1.0;
+        let activeNuts = {}; // slotIndex -> {type, hp, maxHp, el}
+        let highScore = localStorage.getItem('nutBusterHighScore') || 0;
+        let creamExplosionEnabled = false;
+
+        function updateShieldDisplay() {
+            const slot1 = document.getElementById('shieldSlot1');
+            const slot2 = document.getElementById('shieldSlot2');
+            const valOutside = document.getElementById('shieldValOutside');
+            if (valOutside) valOutside.textContent = `${shields}/2`;
+
+            if (slot1) {
+                if (shields >= 1) {
+                    slot1.className = 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-cyan-950/60 border border-cyan-500/50 flex items-center justify-center text-lg transition-all text-cyan-400 shadow-lg shadow-cyan-500/30 scale-100 opacity-100 animate-pulse';
+                } else {
+                    slot1.className = 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center text-lg transition-all text-slate-700 opacity-30 scale-90';
+                }
+            }
+
+            if (slot2) {
+                if (shields >= 2) {
+                    slot2.className = 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-cyan-950/60 border border-cyan-500/50 flex items-center justify-center text-lg transition-all text-cyan-400 shadow-lg shadow-cyan-500/30 scale-100 opacity-100 animate-pulse';
+                } else {
+                    slot2.className = 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center text-lg transition-all text-slate-700 opacity-30 scale-90';
+                }
+            }
+        }
+
+        function updateUltDisplay() {
+            const fillEl = document.getElementById('ultBarFill');
+            const statusEl = document.getElementById('ultStatusText');
+            const labelEl = document.getElementById('ultLabelText');
+            const containerEl = document.getElementById('ultBarContainer');
+
+            const pct = Math.min(100, (ultCharge / maxUlt) * 100);
+            if (fillEl) fillEl.style.height = `${pct}%`;
+            if (labelEl) labelEl.textContent = `${ultCharge}/${maxUlt}`;
+
+            if (ultArmed) {
+                if (statusEl) statusEl.textContent = 'ARM!';
+                if (containerEl) containerEl.className = 'w-7 sm:w-8 h-72 sm:h-80 bg-purple-950/80 border border-purple-500 rounded-xl flex flex-col items-center justify-between py-2 px-1 shadow-xl shadow-purple-500/30 cursor-pointer animate-pulse transition-all';
+            } else if (ultReady) {
+                if (statusEl) statusEl.textContent = 'RDY!';
+                if (containerEl) containerEl.className = 'w-7 sm:w-8 h-72 sm:h-80 bg-slate-900/90 border border-purple-400 rounded-xl flex flex-col items-center justify-between py-2 px-1 shadow-xl shadow-purple-500/20 cursor-pointer animate-pulse transition-all';
+            } else {
+                if (statusEl) statusEl.textContent = `${Math.round(pct)}%`;
+                if (containerEl) containerEl.className = 'w-7 sm:w-8 h-72 sm:h-80 bg-slate-900/90 border border-slate-700/80 rounded-xl flex flex-col items-center justify-between py-2 px-1 shadow-xl cursor-pointer transition-all hover:border-purple-500/50';
+            }
+        }
+
+        function toggleUltArm() {
+            if (!gameActive) return;
+            if (ultReady && !ultArmed) {
+                ultArmed = true;
+                updateUltDisplay();
+                showFloatingText(gridEl, 'ULT ARMED!', 'text-purple-400 text-lg font-bold animate-bounce');
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if ((e.key === 'w' || e.key === 'W') && gameActive && ultReady && !ultArmed) {
+                ultArmed = true;
+                updateUltDisplay();
+                showFloatingText(gridEl, 'ULT ARMED!', 'text-purple-400 text-lg font-bold animate-bounce');
+            } else if (e.key === 'c' || e.key === 'C') {
+                toggleCreamFX();
+            }
+        });
+
+        function toggleCreamFX() {
+            creamExplosionEnabled = !creamExplosionEnabled;
+            const btn = document.getElementById('creamToggleBtn');
+            if (creamExplosionEnabled) {
+                btn.textContent = 'ON';
+                btn.className = 'px-2.5 py-0.5 rounded-lg text-xs arcade-font transition-all bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/30 cursor-pointer';
+            } else {
+                btn.textContent = 'OFF';
+                btn.className = 'px-2.5 py-0.5 rounded-lg text-xs arcade-font transition-all bg-slate-700 text-slate-400 border border-slate-600 cursor-pointer';
+            }
+        }
+
+        // Web Audio API Sound Synth for satisfying crunch
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playCrunchSound(isFinal) {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = isFinal ? 'triangle' : 'square';
+                osc.frequency.setValueAtTime(isFinal ? 120 : 250, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.15);
+                
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.15);
+            } catch (e) {
+                // Ignore audio errors if blocked by browser policy
+            }
+        }
+
+        function playCreamSound() {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                
+                const now = audioCtx.currentTime;
+                
+                // Hyper-Realistic ASMR Slime / Viscous Impact Synthesis (Deepened)
+                
+                // 1. Heavy Sub-Bass Impact Thud with Saturation envelope
+                const thud = audioCtx.createOscillator();
+                const thudGain = audioCtx.createGain();
+                thud.type = 'sine';
+                thud.frequency.setValueAtTime(70, now);
+                thud.frequency.exponentialRampToValueAtTime(15, now + 0.6);
+                
+                thudGain.gain.setValueAtTime(1.1, now);
+                thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                
+                thud.connect(thudGain);
+                thudGain.connect(audioCtx.destination);
+                thud.start(now);
+                thud.stop(now + 0.65);
+
+                // 2. Dual-Filter Viscous Pink/Brown Noise Splash (Ultra-realistic deep wet texture)
+                const bufferSize = audioCtx.sampleRate * 0.9;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                let lastOut = 0.0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    data[i] = (lastOut + (0.02 * white)) / 1.02;
+                    lastOut = data[i];
+                    data[i] *= Math.pow(1 - i / bufferSize, 1.6);
+                }
+                
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1800, now);
+                filter.frequency.exponentialRampToValueAtTime(90, now + 0.8);
+                filter.Q.setValueAtTime(6.5, now);
+
+                const noiseGain = audioCtx.createGain();
+                noiseGain.gain.setValueAtTime(1.5, now);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+                
+                noise.connect(filter);
+                filter.connect(noiseGain);
+                noiseGain.connect(audioCtx.destination);
+                
+                noise.start(now);
+                noise.stop(now + 0.85);
+
+                // 3. Multi-Stage Viscous Taffy-Stretch Squelch Oscillator (Deepened)
+                const osc = audioCtx.createOscillator();
+                const oscGain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.4);
+                osc.frequency.exponentialRampToValueAtTime(130, now + 0.95);
+                
+                oscGain.gain.setValueAtTime(0.8, now);
+                oscGain.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+                
+                osc.connect(oscGain);
+                oscGain.connect(audioCtx.destination);
+                
+                osc.start(now);
+                osc.stop(now + 1.0);
+
+                // 4. Multiple Staggered Adhesive Suction Bubble Pops & Deep Sloshing Residue
+                [0.25, 0.48, 0.70, 0.88].forEach((delay, idx) => {
+                    const bubble = audioCtx.createOscillator();
+                    const bubbleGain = audioCtx.createGain();
+                    bubble.type = idx % 2 === 0 ? 'sine' : 'triangle';
+                    bubble.frequency.setValueAtTime(150 + idx * 110, now + delay);
+                    bubble.frequency.exponentialRampToValueAtTime(450 + idx * 180, now + delay + 0.22);
+                    
+                    bubbleGain.gain.setValueAtTime(0.45 - idx * 0.06, now + delay);
+                    bubbleGain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.26);
+                    
+                    bubble.connect(bubbleGain);
+                    bubbleGain.connect(audioCtx.destination);
+                    
+                    bubble.start(now + delay);
+                    bubble.stop(now + delay + 0.26);
+                });
+            } catch (e) {}
+        }
+
+        function playNutSound(isFinal) {
+            if (creamExplosionEnabled) {
+                playCreamSound();
+            } else {
+                playCrunchSound(isFinal);
+            }
+        }
+
+        // Initialize 25 holes
+        function initGrid() {
+            gridEl.innerHTML = '';
+            for (let i = 0; i < 25; i++) {
+                const hole = document.createElement('div');
+                hole.className = 'bg-slate-950/60 border border-slate-800/80 rounded-xl aspect-square w-full flex items-center justify-center relative cursor-pointer shadow-inner overflow-hidden';
+                hole.dataset.index = i;
+                hole.addEventListener('click', () => handleHoleClick(i));
+                gridEl.appendChild(hole);
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            score = 0;
+            combo = 1;
+            nutsBusted = 0;
+            shields = 0;
+            ultCharge = 0;
+            maxUlt = 15;
+            ultReady = false;
+            ultArmed = false;
+            updateShieldDisplay();
+            updateUltDisplay();
+            timeLeft = 5.0;
+            timerSpeedMultiplier = 1.0;
+            activeNuts = {};
+            gameActive = true;
+
+            scoreValEl.textContent = score;
+            if (timerBarFillEl) timerBarFillEl.style.height = '100%';
+            comboValEl.textContent = combo.toFixed(1) + 'x';
+            bustedValEl.textContent = nutsBusted;
+
+            startScreenEl.classList.add('hidden');
+            gameOverScreenEl.classList.add('hidden');
+
+            initGrid();
+
+            // Start spawning nuts & optimized timer interval (200ms for high performance)
+            clearInterval(spawnInterval);
+            clearInterval(timerInterval);
+            
+            spawnInterval = setInterval(spawnNut, 750);
+            timerInterval = setInterval(updateTimer, 200);
+            
+            // Spawn initial batch
+            spawnNut();
+            spawnNut();
+        }
+
+        function updateTimer() {
+            if (!gameActive) return;
+            timeLeft -= (0.2 * timerSpeedMultiplier);
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                if (timerBarFillEl) timerBarFillEl.style.height = '0%';
+                triggerGameOver();
+                return;
+            }
+            const pct = Math.max(0, Math.min(100, (timeLeft / 5.0) * 100));
+            if (timerBarFillEl) {
+                timerBarFillEl.style.height = `${pct}%`;
+            }
+        }
+
+        function triggerGameOver() {
+            gameActive = false;
+            clearInterval(spawnInterval);
+            clearInterval(timerInterval);
+
+            document.getElementById('finalScoreVal').textContent = score;
+            document.getElementById('finalHighScoreVal').textContent = highScore;
+            document.getElementById('finalBustedVal').textContent = nutsBusted;
+            gameOverScreenEl.classList.remove('hidden');
+        }
+
+        function spawnNut() {
+            if (!gameActive) return;
+
+            // Find empty slots
+            const emptySlots = [];
+            for (let i = 0; i < 25; i++) {
+                if (!activeNuts[i]) emptySlots.push(i);
+            }
+
+            if (emptySlots.length === 0) return;
+
+            // Pick random empty slot
+            const randomSlotIndex = emptySlots[Math.floor(Math.random() * emptySlots.length)];
+
+            // Check existing special nuts on screen
+            let hasTimerNut = false;
+            let has20ClickNut = false;
+            let has10ClickNut = false;
+            for (let i = 0; i < 25; i++) {
+                if (activeNuts[i]) {
+                    if (activeNuts[i].maxHp === 50) hasTimerNut = true;
+                    if (activeNuts[i].maxHp === 20) has20ClickNut = true;
+                    if (activeNuts[i].maxHp === 10) has10ClickNut = true;
+                }
+            }
+
+            // Choose nut type based on updated chances and uniqueness rules
+            let nutConfig;
+            if (Math.random() < 0.01 && !hasTimerNut) {
+                nutConfig = NUT_TYPES[7]; // Timer Nut (1%)
+            } else if (Math.random() < 0.05 && !has20ClickNut) {
+                nutConfig = NUT_TYPES[5]; // Mega Cosmos / 20-click nut (5%)
+            } else if (Math.random() < 0.10 && !has10ClickNut) {
+                nutConfig = NUT_TYPES[4]; // Titan Nut / 10-click nut (10%)
+            } else if (Math.random() < 0.25) {
+                nutConfig = NUT_TYPES[3]; // Coconut / 4-click nut (25%)
+            } else if (Math.random() < 0.50) {
+                nutConfig = Math.random() < 0.5 ? NUT_TYPES[1] : NUT_TYPES[2]; // Hazelnut or Walnut / 2-click nut (50%)
+            } else {
+                nutConfig = NUT_TYPES[0]; // Peanut / 1-click nut (75%)
+            }
+
+            if (!nutConfig) {
+                nutConfig = NUT_TYPES[0];
+            }
+
+            const nutData = {
+                ...nutConfig,
+                hp: nutConfig.hp,
+                maxHp: nutConfig.hp
+            };
+
+            if (nutConfig.duration) {
+                nutData.timeoutId = setTimeout(() => {
+                    if (activeNuts[randomSlotIndex] === nutData) {
+                        activeNuts[randomSlotIndex] = null;
+                        renderSlot(randomSlotIndex);
+                    }
+                }, nutConfig.duration);
+            }
+
+            activeNuts[randomSlotIndex] = nutData;
+            renderSlot(randomSlotIndex);
+        }
+
+        function renderSlot(index) {
+            const holeEl = gridEl.children[index];
+            const nut = activeNuts[index];
+
+            if (!nut) {
+                holeEl.innerHTML = '';
+                return;
+            }
+
+            // Health bar width percentage
+            const hpPct = (nut.hp / nut.maxHp) * 100;
+            const styleAttr = nut.tintRed ? 'style="filter: drop-shadow(0 0 10px #ef4444) sepia(1) hue-rotate(300deg) saturate(9) brightness(0.9);" ' : '';
+
+            let contentHTML = `<span class="${nut.size} filter drop-shadow-md transform transition-transform hover:scale-110 ${nut.trap ? 'animate-pulse text-red-500' : ''}" ${styleAttr}>${nut.emoji}</span>`;
+
+            holeEl.innerHTML = `
+                <div class="flex flex-col items-center justify-center animate-nut-spawn w-full h-full select-none ${nut.trap ? 'bg-red-950/40 border border-red-500/50 rounded-xl' : ''}">
+                    ${contentHTML}
+                    ${nut.maxHp > 1 ? `
+                        <div class="w-10 bg-slate-800 rounded-full h-1.5 mt-2 overflow-hidden border border-slate-700">
+                            <div class="bg-amber-500 h-full transition-all duration-200 hp-bar-fill" style="width: ${hpPct}%"></div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function triggerUltScreenClear() {
+            ultArmed = false;
+            ultReady = false;
+            ultCharge = 0;
+            maxUlt += 1;
+            updateUltDisplay();
+
+            let bustedCount = 0;
+            for (let i = 0; i < 25; i++) {
+                if (activeNuts[i]) {
+                    const holeEl = gridEl.children[i];
+                    const nut = activeNuts[i];
+                    
+                    if (nut.timeoutId) {
+                        clearTimeout(nut.timeoutId);
+                    }
+
+                    // Deal 10 damage to each nut
+                    nut.hp -= 10;
+                    if (nut.hp <= 0) {
+                        playNutSound(true);
+                    }
+
+                    // Shake animation on hole
+                    holeEl.classList.remove('animate-shake');
+                    void holeEl.offsetWidth;
+                    holeEl.classList.add('animate-shake');
+
+                    if (nut.hp <= 0) {
+                        bustedCount++;
+                        timeLeft = 5.0;
+                        if (timerBarFillEl) timerBarFillEl.style.height = '100%';
+
+                        const earnedPts = nut.trap ? 0 : Math.round(nut.pts * combo);
+                        const newScore = score + earnedPts;
+                        if (newScore > score) score = newScore;
+                        nutsBusted++;
+                        shields = Math.min(2, shields + 1);
+                        updateShieldDisplay();
+
+                        if (nut.timerNut) {
+                            timerSpeedMultiplier = 1.0;
+                        } else {
+                            timerSpeedMultiplier = 1 + (nutsBusted * 0.001);
+                        }
+
+                        if (score > highScore) {
+                            highScore = score;
+                            localStorage.setItem('nutBusterHighScore', highScore);
+                            const highScoreEl = document.getElementById('highScoreVal');
+                            if (highScoreEl) highScoreEl.textContent = highScore;
+                        }
+
+                        if (nut.trap) {
+                            combo = 1.0;
+                            createRedSplash(holeEl);
+                        } else {
+                            combo = Math.min(3.0, Number((combo + 0.1).toFixed(1)));
+                            if (creamExplosionEnabled) {
+                                createWaterSplash(holeEl, 1.2);
+                            } else {
+                                createShellShatter(holeEl, nut);
+                            }
+                        }
+                        activeNuts[i] = null;
+                        renderSlot(i);
+                    } else {
+                        // Update health bar if it survived
+                        const hpPct = (nut.hp / nut.maxHp) * 100;
+                        const hpBar = holeEl.querySelector('.hp-bar-fill');
+                        if (hpBar) {
+                            hpBar.style.width = `${hpPct}%`;
+                        }
+                        if (creamExplosionEnabled) {
+                            createWaterSplash(holeEl, 0.8);
+                        }
+                    }
+                }
+            }
+
+            bustedValEl.textContent = nutsBusted;
+            scoreValEl.textContent = score;
+            comboValEl.textContent = combo.toFixed(1) + 'x';
+
+            showFloatingText(gridEl, `ULT BLAST! (-10 DMG)`, 'text-purple-300 text-xl font-bold animate-bounce');
+            createScreenCoveringExplosion();
+        }
+
+        function handleHoleClick(index) {
+            if (!gameActive) return;
+            const nut = activeNuts[index];
+
+            const holeEl = gridEl.children[index];
+
+            if (nut) {
+                if (nut.timeoutId) {
+                    clearTimeout(nut.timeoutId);
+                }
+
+                // If Ult is armed, this break triggers screen clear!
+                if (ultArmed) {
+                    playCrunchSound(true);
+                    triggerUltScreenClear();
+                    return;
+                }
+
+                // Hit nut!
+                nut.hp--;
+                if (nut.hp <= 0) {
+                    playNutSound(true);
+                }
+
+                // Shake animation on hole
+                holeEl.classList.remove('animate-shake');
+                void holeEl.offsetWidth; // trigger reflow
+                holeEl.classList.add('animate-shake');
+
+                if (nut.hp <= 0) {
+                    // Nut busted! - Reset 5s timer!
+                    timeLeft = 5.0;
+                    if (timerBarFillEl) timerBarFillEl.style.height = '100%';
+
+                    const earnedPts = nut.trap ? 0 : Math.round(nut.pts * combo);
+                    const newScore = score + earnedPts;
+                    if (newScore > score) score = newScore;
+                    scoreValEl.textContent = score;
+                    nutsBusted++;
+                    shields = Math.min(2, shields + 1);
+                    updateShieldDisplay();
+
+                    if (!ultReady) {
+                        ultCharge = Math.min(maxUlt, ultCharge + 1);
+                        if (ultCharge >= maxUlt) {
+                            ultReady = true;
+                        }
+                        updateUltDisplay();
+                    }
+
+                    if (nut.timerNut) {
+                        timerSpeedMultiplier = 1.0;
+                    } else {
+                        timerSpeedMultiplier = 1 + (nutsBusted * 0.001);
+                    }
+                    bustedValEl.textContent = nutsBusted;
+
+                    if (score > highScore) {
+                        highScore = score;
+                        localStorage.setItem('nutBusterHighScore', highScore);
+                        const highScoreEl = document.getElementById('highScoreVal');
+                        if (highScoreEl) highScoreEl.textContent = highScore;
+                    }
+
+                    if (nut.trap) {
+                        combo = 1.0;
+                        comboValEl.textContent = combo.toFixed(1) + 'x';
+                        showFloatingText(holeEl, `0 pts`, 'text-red-400 text-xl font-bold animate-bounce');
+                        createRedSplash(holeEl);
+                    } else {
+                        // Increase combo by 0.1x
+                        combo = Math.min(3.0, Number((combo + 0.1).toFixed(1)));
+                        comboValEl.textContent = combo.toFixed(1) + 'x';
+
+                        showFloatingText(holeEl, `+${earnedPts}`, nut.epic ? 'text-purple-300 text-2xl animate-bounce' : (nut.rare ? 'text-amber-300' : 'text-emerald-400'));
+                        
+                        if (creamExplosionEnabled) {
+                            if (nut.maxHp >= 20) {
+                                createScreenCoveringExplosion();
+                            } else {
+                                const clickScale = 0.6 + (nut.maxHp - 1) * 0.3 + (combo - 1) * 0.08;
+                                createWaterSplash(holeEl, clickScale);
+                            }
+                        } else {
+                            createShellShatter(holeEl, nut);
+                        }
+                    }
+                    
+                    activeNuts[index] = null;
+                    renderSlot(index);
+                } else {
+                    // Still has armor/shell left - update HP bar smoothly without re-triggering spawn animation
+                    const hpPct = (nut.hp / nut.maxHp) * 100;
+                    const hpBar = holeEl.querySelector('.hp-bar-fill');
+                    if (hpBar) {
+                        hpBar.style.width = `${hpPct}%`;
+                    }
+                    showFloatingText(holeEl, 'Crack!', 'text-amber-400 text-xs');
+                    if (creamExplosionEnabled) {
+                        createWaterSplash(holeEl, 0.3 + (nut.maxHp - nut.hp) * 0.08);
+                    }
+                }
+            } else {
+                // Miss! Check if shield protects combo
+                if (shields > 0) {
+                    shields--;
+                    updateShieldDisplay();
+                    showFloatingText(holeEl, 'Shield Saved!', 'text-cyan-400 text-xs font-bold');
+                } else {
+                    combo = 1.0;
+                    comboValEl.textContent = combo.toFixed(1) + 'x';
+                    showFloatingText(holeEl, 'Miss!', 'text-rose-400 text-xs');
+                }
+            }
+        }
+
+        function showFloatingText(targetEl, text, colorClass) {
+            const rect = targetEl.getBoundingClientRect();
+            const containerRect = fxContainerEl.getBoundingClientRect();
+
+            const x = rect.left + rect.width / 2 - containerRect.left;
+            const y = rect.top + rect.height / 2 - containerRect.top;
+
+            const floatEl = document.createElement('div');
+            floatEl.className = `absolute arcade-font ${colorClass} text-lg font-bold pointer-events-none animate-explode`;
+            floatEl.style.left = `${x}px`;
+            floatEl.style.top = `${y}px`;
+            floatEl.style.transform = 'translate(-50%, -50%)';
+            floatEl.textContent = text;
+
+            fxContainerEl.appendChild(floatEl);
+
+            setTimeout(() => {
+                floatEl.remove();
+            }, 300);
+        }
+
+        function createWaterSplash(targetEl, scale = 1) {
+            const rect = targetEl.getBoundingClientRect();
+            const containerRect = fxContainerEl.getBoundingClientRect();
+
+            const x = rect.left + rect.width / 2 - containerRect.left;
+            const y = rect.top + rect.height / 2 - containerRect.top;
+
+            const sizeMultiplier = Math.max(0.3, scale * 0.6);
+
+            // Creamy central whipped cream dollop
+            const foam = document.createElement('div');
+            const foamSize = Math.round(75 * sizeMultiplier);
+            foam.className = 'absolute rounded-full bg-gradient-to-tr from-amber-50 via-white to-yellow-100 pointer-events-none animate-whip-dollop opacity-95';
+            foam.style.width = `${foamSize}px`;
+            foam.style.height = `${foamSize}px`;
+            foam.style.left = `${x}px`;
+            foam.style.top = `${y}px`;
+            foam.style.borderRadius = '50% 50% 40% 60% / 60% 40% 60% 40%';
+            foam.style.transform = `translate(-50%, -50%) scale(${sizeMultiplier})`;
+            fxContainerEl.appendChild(foam);
+            setTimeout(() => foam.remove(), 1600);
+
+            // Whipped cream ripples
+            const ripple = document.createElement('div');
+            const rippleSize = Math.round(65 * sizeMultiplier);
+            ripple.className = 'absolute rounded-full border-4 border-amber-100 bg-white/40 pointer-events-none animate-water-ripple';
+            ripple.style.width = `${rippleSize}px`;
+            ripple.style.height = `${rippleSize}px`;
+            ripple.style.left = `${x}px`;
+            ripple.style.top = `${y}px`;
+            fxContainerEl.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 800);
+
+            // Streamlined droplet count for optimal frame rate
+            const dropletCount = Math.round(8 * sizeMultiplier);
+            for (let i = 0; i < dropletCount; i++) {
+                const droplet = document.createElement('div');
+                const size = (6 + Math.random() * 8) * Math.sqrt(sizeMultiplier);
+                droplet.style.width = `${size}px`;
+                droplet.style.height = `${size * 1.5}px`;
+                droplet.className = `absolute pointer-events-none animate-whip-drip bg-gradient-to-b from-white to-amber-100`;
+                droplet.style.left = `${x}px`;
+                droplet.style.top = `${y}px`;
+
+                const angle = (Math.PI * 2 / dropletCount) * i + (Math.random() * 0.4 - 0.2);
+                const distance = (20 + Math.random() * 35) * sizeMultiplier;
+                const dx = Math.cos(angle) * distance;
+                const dy = Math.sin(angle) * distance - (10 * sizeMultiplier);
+
+                droplet.style.setProperty('--dx', `${dx}px`);
+                droplet.style.setProperty('--dy', `${dy}px`);
+
+                fxContainerEl.appendChild(droplet);
+
+                setTimeout(() => {
+                    droplet.remove();
+                }, 1800);
+            }
+        }
+
+        function createShellShatter(targetEl, nut) {
+            const rect = targetEl.getBoundingClientRect();
+            const containerRect = fxContainerEl.getBoundingClientRect();
+
+            const x = rect.left + rect.width / 2 - containerRect.left;
+            const y = rect.top + rect.height / 2 - containerRect.top;
+
+            for (let i = 0; i < 6; i++) {
+                const shard = document.createElement('div');
+                shard.className = 'absolute pointer-events-none text-xl';
+                shard.textContent = nut.emoji;
+                shard.style.left = `${x}px`;
+                shard.style.top = `${y}px`;
+                
+                const angle = (Math.PI * 2 / 6) * i + (Math.random() * 0.5);
+                const distance = 35 + Math.random() * 45;
+                const dx = Math.cos(angle) * distance;
+                const dy = Math.sin(angle) * distance;
+
+                shard.style.setProperty('--dx', `${dx}px`);
+                shard.style.setProperty('--dy', `${dy}px`);
+                shard.style.animation = `shellShardAnim 0.6s cubic-bezier(0.15, 0.85, 0.35, 1.2) forwards`;
+
+                fxContainerEl.appendChild(shard);
+                setTimeout(() => shard.remove(), 600);
+            }
+        }
+
+        function createRedSplash(targetEl) {
+            const rect = targetEl.getBoundingClientRect();
+            const containerRect = fxContainerEl.getBoundingClientRect();
+
+            const x = rect.left + rect.width / 2 - containerRect.left;
+            const y = rect.top + rect.height / 2 - containerRect.top;
+
+            const puff = document.createElement('div');
+            puff.className = 'absolute rounded-full bg-red-600/80 pointer-events-none animate-explode shadow-lg shadow-red-500/50';
+            puff.style.width = '70px';
+            puff.style.height = '70px';
+            puff.style.left = `${x}px`;
+            puff.style.top = `${y}px`;
+            puff.style.transform = 'translate(-50%, -50%)';
+            fxContainerEl.appendChild(puff);
+            setTimeout(() => puff.remove(), 500);
+        }
+
+        function createScreenCoveringExplosion() {
+            const containerRect = fxContainerEl.getBoundingClientRect();
+            const centerX = containerRect.width / 2;
+            const centerY = containerRect.height / 2;
+
+            // Screen flash overlay
+            const flash = document.createElement('div');
+            flash.className = 'absolute inset-0 bg-white z-40 pointer-events-none transition-opacity duration-700 opacity-95';
+            fxContainerEl.appendChild(flash);
+            setTimeout(() => {
+                flash.style.opacity = '0';
+                setTimeout(() => flash.remove(), 700);
+            }, 200);
+
+            // Massive central whipped cream tsunami blob
+            const tsunami = document.createElement('div');
+            tsunami.className = 'absolute rounded-full bg-gradient-to-tr from-white via-amber-50 to-yellow-100 pointer-events-none z-30 shadow-2xl';
+            tsunami.style.width = '150px';
+            tsunami.style.height = '150px';
+            tsunami.style.left = `${centerX}px`;
+            tsunami.style.top = `${centerY}px`;
+            tsunami.style.transform = 'translate(-50%, -50%) scale(0.1)';
+            tsunami.style.transition = 'all 0.8s cubic-bezier(0.1, 0.9, 0.2, 1)';
+            fxContainerEl.appendChild(tsunami);
+
+            setTimeout(() => {
+                tsunami.style.transform = 'translate(-50%, -50%) scale(12)';
+                tsunami.style.opacity = '0.9';
+            }, 20);
+
+            setTimeout(() => tsunami.remove(), 1200);
+
+            // Massive ring of dripping whipped cream covering the entire area
+            const totalDrops = 50;
+            for (let i = 0; i < totalDrops; i++) {
+                const drop = document.createElement('div');
+                const w = 20 + Math.random() * 35;
+                const h = w * (1.5 + Math.random());
+                drop.style.width = `${w}px`;
+                drop.style.height = `${h}px`;
+                drop.className = 'absolute pointer-events-none z-30 bg-gradient-to-b from-white via-amber-50 to-yellow-100 border border-amber-200/80 shadow-lg';
+                drop.style.left = `${centerX}px`;
+                drop.style.top = `${centerY}px`;
+                drop.style.borderRadius = '50% 50% 50% 50% / 60% 60% 40% 40%';
+
+                const angle = (Math.PI * 2 / totalDrops) * i + (Math.random() * 0.2);
+                const distance = 120 + Math.random() * 280;
+                const dx = Math.cos(angle) * distance;
+                const dy = Math.sin(angle) * distance;
+
+                drop.style.setProperty('--dx', `${dx}px`);
+                drop.style.setProperty('--dy', `${dy}px`);
+                drop.style.animation = `whipDrip 2.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards`;
+
+                fxContainerEl.appendChild(drop);
+                setTimeout(() => drop.remove(), 2200);
+            }
+        }
+
+        // Initialize grid on load
+        window.onload = () => {
+            initGrid();
+            updateShieldDisplay();
+            updateUltDisplay();
+            const highScoreEl = document.getElementById('highScoreVal');
+            if (highScoreEl) highScoreEl.textContent = highScore;
+        };
+    </script>
+</body>
+</html>
