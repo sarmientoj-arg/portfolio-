@@ -305,6 +305,9 @@
                 <button data-wave-mode="GABLE" class="wave-opt-btn btn-tech hud-font text-[7.5px] font-bold px-1.5 py-1 rounded text-white tracking-wider cursor-pointer leading-none">
                     GABLE
                 </button>
+                <button data-wave-mode="GRAV_BURST" class="wave-opt-btn btn-tech hud-font text-[7.5px] font-bold px-1.5 py-1 rounded text-white tracking-wider cursor-pointer leading-none">
+                    GRAV BURST
+                </button>
             </div>
         </div>
     </div>
@@ -324,15 +327,15 @@
         let pendingStarRespawns = 0;
         let starRespawnAccumulator = 0;
         const STEADY_STAR_SPAWN_RATE = 0.25; // Constant 15 stars/sec steady spawn speed regardless of mass destruction
-
-        // Top-Right Feature Toggle Flags
-        let enableOmniSpawns = true;
-        let enableRareSpawns = true;
-        let enableTesseractLaser = true;
-        let enableOmniAttacks = true;
-
-        // Bottom-Left Click Shockwave Effect Mode ('REPEL' | 'PULL' | 'VAPORIZE' | 'RGB' | 'MONO' | 'DISTORT' | 'RANDOMIZE' | 'GABLE')
+        // Bottom-Left Click Shockwave Effect Mode ('REPEL' | 'PULL' | 'VAPORIZE' | 'RGB' | 'MONO' | 'DISTORT' | 'RANDOMIZE' | 'GABLE' | 'GRAV_BURST')
         let clickShockwaveMode = 'REPEL';
+
+        // Active Hold-to-Pull Vortex State for 'GRAV_BURST' mode
+        const holdGravityVortex = {
+            active: false,
+            x: 0,
+            y: 0
+        };
 
         // Bottom-Left Click Shockwave Size ('EX_EX_SMALL' | 'EX_SMALL' | 'SMALL' | 'NORM' | 'BIG' | 'EX_BIG' | 'EX_EX_BIG')
         let clickShockwaveSize = 'NORM';
@@ -356,6 +359,12 @@
         const entities = [];
         const activeOmniCounts = {};
         let screenShake = 0;
+
+        // Top-Right Feature On/Off Toggle States
+        let enableOmniSpawns = true;
+        let enableRareSpawns = true;
+        let enableTesseractLaser = true;
+        let enableOmniAttacks = true;
 
         const STANDARD_OMNI_TYPES = [
             'HIGH_TECH_STAR',
@@ -4128,502 +4137,384 @@
                             const nx = dist > 0.01 ? dx / dist : Math.cos(Math.random() * Math.PI * 2);
                             const ny = dist > 0.01 ? dy / dist : Math.sin(Math.random() * Math.PI * 2);
                             const dirSign = clickMode === 'PULL' ? -1 : 1;
-                            const force = p.isTesseractWave
-                                ? (ent.isOmni ? 12.5 : 22.0)
-                                : (ent.isOmni ? 4.2 : 8.5);
-                            ent.pushVx += nx * force * dirSign;
-                            ent.pushVy += ny * force * dirSign;
+                            if (p.isGravRelease) {
+                                const scatterAngle = Math.random() * Math.PI * 2;
+                                const scatterSpeed = ent.isOmni ? (2.5 + Math.random() * 8.5) : (4.5 + Math.random() * 95.5);
+                                ent.pushVx += Math.cos(scatterAngle) * scatterSpeed;
+                                ent.pushVy += Math.sin(scatterAngle) * scatterSpeed;
+                            } else {
+                                const force = p.isTesseractWave
+                                    ? (ent.isOmni ? 14.0 : 26.0)
+                                    : clickMode === 'PULL'
+                                        ? (ent.isOmni ? 5.2 : 11.5)
+                                        : (ent.isOmni ? 4.5 : 9.5);
+                                ent.pushVx += nx * force * dirSign;
+                                ent.pushVy += ny * force * dirSign;
+                            }
                         }
                     }
                 }
 
+                // Render shockwave ring visuals
                 ctx.save();
-                if (p.clickMode === 'PULL') {
-                    // White outer & crimson inner implosion rings
-                    ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha})`;
-                    ctx.lineWidth = 2.2;
-                    ctx.setLineDash([8, 6]);
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.setLineDash([]);
-
-                    ctx.strokeStyle = `rgba(255, 0, 0, ${p.alpha * 0.7})`;
-                    ctx.lineWidth = 1.4;
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, Math.max(0, p.r - 8), 0, Math.PI * 2);
-                    ctx.stroke();
-                } else if (p.clickMode === 'VAPORIZE') {
-                    // Intense double crimson disintegration wave
-                    ctx.strokeStyle = `rgba(255, 0, 0, ${p.alpha})`;
-                    ctx.lineWidth = 3.2;
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                    ctx.stroke();
-
-                    ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha * 0.85})`;
-                    ctx.lineWidth = 1.4;
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, Math.max(0, p.r - 5), 0, Math.PI * 2);
-                    ctx.stroke();
-                } else if (p.clickMode === 'RANDOMIZE') {
-                    // Rotating square Rubik transmutation wave
-                    ctx.save();
-                    ctx.translate(p.x, p.y);
-                    ctx.rotate(globalTime * 0.06);
-                    ctx.strokeStyle = `rgba(255, 0, 0, ${p.alpha})`;
-                    ctx.lineWidth = 2.2;
-                    ctx.strokeRect(-p.r, -p.r, p.r * 2, p.r * 2);
-
-                    ctx.rotate(Math.PI / 4);
-                    ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha * 0.75})`;
-                    ctx.lineWidth = 1.3;
-                    ctx.strokeRect(-p.r * 0.82, -p.r * 0.82, p.r * 1.64, p.r * 1.64);
-                    ctx.restore();
-                } else if (p.clickMode === 'GABLE') {
-                    // High-tech crimson & white gambling dice ring with rotating 7-pip nodes
-                    ctx.strokeStyle = `rgba(255, 0, 0, ${p.alpha})`;
-                    ctx.lineWidth = 2.6;
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                    ctx.stroke();
-
-                    ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha * 0.85})`;
-                    ctx.lineWidth = 1.3;
-                    ctx.setLineDash([6, 6]);
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, Math.max(0, p.r - 6), 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.setLineDash([]);
-
-                    for (let d = 0; d < 6; d++) {
-                        const ang = (d * Math.PI) / 3 + globalTime * 0.08;
-                        const px = p.x + Math.cos(ang) * p.r;
-                        const py = p.y + Math.sin(ang) * p.r;
-                        ctx.fillStyle = d % 2 === 0
-                            ? `rgba(255, 255, 255, ${p.alpha})`
-                            : `rgba(255, 0, 0, ${p.alpha})`;
-                        ctx.beginPath();
-                        ctx.arc(px, py, 2.6, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                } else if (p.isRgbWave) {
+                if (p.isRgbWave) {
                     const waveMode = p.waveMode || 'RGB';
                     if (waveMode === 'MONO') {
-                        ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha})`;
+                        ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha * 0.9})`;
+                        ctx.lineWidth = 2.4;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                        ctx.stroke();
+
+                        ctx.strokeStyle = `rgba(0, 0, 0, ${p.alpha * 0.85})`;
+                        ctx.lineWidth = 1.6;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, Math.max(0, p.r - 5), 0, Math.PI * 2);
+                        ctx.stroke();
+                    } else if (waveMode === 'DISTORT') {
+                        ctx.strokeStyle = `rgba(255, 0, 0, ${p.alpha * 0.92})`;
+                        ctx.lineWidth = 2.2;
+                        ctx.beginPath();
+                        const segs = 28;
+                        for (let s = 0; s <= segs; s++) {
+                            const a = (s / segs) * Math.PI * 2;
+                            const jag = Math.sin(a * 9 + globalTime * 0.4) * 5 * p.alpha;
+                            const rx = p.x + Math.cos(a) * (p.r + jag);
+                            const ry = p.y + Math.sin(a) * (p.r + jag);
+                            if (s === 0) ctx.moveTo(rx, ry);
+                            else ctx.lineTo(rx, ry);
+                        }
+                        ctx.stroke();
+                    } else {
+                        const hue = (globalTime * 8 + p.r) % 360;
+                        ctx.strokeStyle = `hsla(${hue}, 100%, 60%, ${p.alpha * 0.92})`;
                         ctx.lineWidth = 2.6;
                         ctx.beginPath();
                         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
                         ctx.stroke();
 
-                        ctx.strokeStyle = `rgba(0, 0, 0, ${p.alpha * 0.9})`;
-                        ctx.lineWidth = 1.4;
-                        ctx.beginPath();
-                        ctx.arc(p.x, p.y, Math.max(0, p.r - 4), 0, Math.PI * 2);
-                        ctx.stroke();
-                    } else if (waveMode === 'DISTORT') {
-                        ctx.strokeStyle = `rgba(255, 0, 0, ${p.alpha})`;
-                        ctx.lineWidth = 2.4;
-                        ctx.beginPath();
-                        const segs = 28;
-                        for (let s = 0; s <= segs; s++) {
-                            const ang = (s / segs) * Math.PI * 2;
-                            const jag = p.r + Math.sin(ang * 7 + globalTime * 0.4) * 6;
-                            const gx = p.x + Math.cos(ang) * jag;
-                            const gy = p.y + Math.sin(ang) * jag;
-                            if (s === 0) ctx.moveTo(gx, gy);
-                            else ctx.lineTo(gx, gy);
-                        }
-                        ctx.closePath();
-                        ctx.stroke();
-                    } else {
-                        const hue = (globalTime * 8 + p.r) % 360;
-                        ctx.strokeStyle = `hsla(${hue}, 100%, 60%, ${p.alpha})`;
-                        ctx.lineWidth = 2.8;
-                        ctx.beginPath();
-                        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                        ctx.stroke();
-
-                        ctx.strokeStyle = `hsla(${(hue + 140) % 360}, 100%, 65%, ${p.alpha * 0.75})`;
-                        ctx.lineWidth = 1.4;
+                        ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha * 0.55})`;
+                        ctx.lineWidth = 1.2;
                         ctx.beginPath();
                         ctx.arc(p.x, p.y, Math.max(0, p.r - 6), 0, Math.PI * 2);
                         ctx.stroke();
                     }
                 } else {
-                    ctx.strokeStyle = `rgba(255, 0, 0, ${p.alpha})`;
-                    ctx.lineWidth = p.isTesseractWave ? 3.2 : 2.2;
+                    ctx.strokeStyle = `rgba(255, 0, 0, ${p.alpha * 0.88})`;
+                    ctx.lineWidth = p.isTesseractWave ? 3.5 : 2.2;
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
                     ctx.stroke();
 
-                    ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha * 0.7})`;
-                    ctx.lineWidth = 1.1;
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha * 0.65})`;
+                    ctx.lineWidth = p.isTesseractWave ? 2.0 : 1.2;
                     ctx.beginPath();
-                    ctx.arc(p.x, p.y, Math.max(0, p.r - 6), 0, Math.PI * 2);
+                    ctx.arc(p.x, p.y, Math.max(0, p.r - 7), 0, Math.PI * 2);
                     ctx.stroke();
                 }
                 ctx.restore();
             }
         }
 
+        /**
+         * Renders the scrolling high-tech crimson grid background
+         */
         function drawTechBackgroundGrid() {
-            if (!gridCanvas.width || !gridCanvas.height) return;
             const gridSize = 90;
-            const scrollY = (globalTime * 0.15) % gridSize;
-            ctx.drawImage(gridCanvas, 0, -scrollY);
+            const offsetY = (globalTime * 0.25) % gridSize;
+            ctx.drawImage(gridCanvas, 0, -offsetY);
         }
 
-        // Interactive Canvas Click Shockwave (Uses selected bottom-left WAVE mode)
-        // Interactive Canvas Click Shockwave (Uses selected bottom-left WAVE mode & size)
-        canvas.addEventListener('click', (e) => {
-            const mode = clickShockwaveMode;
+        /**
+         * Updates and renders the active hold-to-pull gravity vortex in 'GRAV_BURST' mode
+         */
+        function updateAndDrawHoldGravityVortex() {
+            if (!holdGravityVortex.active) return;
+
             const sizeCfg = WAVE_SIZE_CONFIG[clickShockwaveSize] || WAVE_SIZE_CONFIG.NORM;
-            const isPrismConvert = mode === 'RGB' || mode === 'MONO' || mode === 'DISTORT';
+            const pullRadius = sizeCfg.maxR;
+            const pullRadiusSq = pullRadius * pullRadius;
+
+            for (let i = 0; i < entities.length; i++) {
+                const ent = entities[i];
+                if (ent.isOmni && ent.omniType === 'TESSERACT') continue;
+
+                const dx = holdGravityVortex.x - ent.x;
+                const dy = holdGravityVortex.y - ent.y;
+                const distSq = dx * dx + dy * dy;
+
+                if (distSq < pullRadiusSq && distSq > 4) {
+                    const dist = Math.sqrt(distSq);
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    const strength = Math.min(
+                        dist * 0.32,
+                        (1 - dist / pullRadius) * (ent.isOmni ? 3.2 : 6.8) + (ent.isOmni ? 0.9 : 1.8)
+                    );
+                    ent.x += nx * strength;
+                    ent.y += ny * strength;
+                    // Dampen existing outward velocity while held
+                    ent.pushVx *= 0.85;
+                    ent.pushVy *= 0.85;
+                }
+            }
+
+            // Render crimson & white swirling gravitational vortex rings
+            ctx.save();
+            ctx.translate(holdGravityVortex.x, holdGravityVortex.y);
+
+            ctx.strokeStyle = 'rgba(255, 0, 0, 0.55)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([10, 6]);
+            ctx.rotate(globalTime * 0.06);
+            ctx.beginPath();
+            ctx.arc(0, 0, pullRadius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            for (let rIdx = 1; rIdx <= 3; rIdx++) {
+                const ringR = pullRadius * (1 - ((globalTime * 0.025 + rIdx * 0.33) % 1));
+                const ringAlpha = 1 - ringR / pullRadius;
+                ctx.strokeStyle = rIdx % 2 === 0
+                    ? `rgba(255, 255, 255, ${ringAlpha * 0.75})`
+                    : `rgba(255, 0, 0, ${ringAlpha * 0.85})`;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.arc(0, 0, Math.max(4, ringR), 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        /**
+         * Spawns a click shockwave at (x, y) using the active mode and size
+         */
+        function triggerClickShockwave(x, y, isGravRelease = false) {
+            const sizeCfg = WAVE_SIZE_CONFIG[clickShockwaveSize] || WAVE_SIZE_CONFIG.NORM;
+            const mode = isGravRelease ? 'REPEL' : clickShockwaveMode;
+            const isRgbStyle = mode === 'RGB' || mode === 'MONO' || mode === 'DISTORT';
+
             pulses.push({
-                x: e.clientX,
-                y: e.clientY,
-                r: 8,
+                x,
+                y,
+                r: 0,
                 prevR: 0,
                 maxR: sizeCfg.maxR,
                 speed: sizeCfg.speed,
                 alpha: 1.0,
                 clickMode: mode,
-                isRgbWave: isPrismConvert,
-                waveMode: isPrismConvert ? mode : undefined,
+                isGravRelease,
+                isRgbWave: isRgbStyle,
+                waveMode: isRgbStyle ? mode : null,
                 hitSet: new Set()
             });
+        }
+
+        // Pointer & Touch Canvas Interaction Listeners
+        canvas.addEventListener('pointerdown', (e) => {
+            if (clickShockwaveMode === 'GRAV_BURST') {
+                holdGravityVortex.active = true;
+                holdGravityVortex.x = e.clientX;
+                holdGravityVortex.y = e.clientY;
+            } else {
+                triggerClickShockwave(e.clientX, e.clientY, false);
+            }
         });
 
-        // Bottom-Left Shockwave Selector HUD Toggle & Option Handlers
+        window.addEventListener('pointermove', (e) => {
+            if (holdGravityVortex.active) {
+                holdGravityVortex.x = e.clientX;
+                holdGravityVortex.y = e.clientY;
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (holdGravityVortex.active) {
+                holdGravityVortex.active = false;
+                triggerClickShockwave(e.clientX, e.clientY, true);
+            }
+        });
+
+        window.addEventListener('pointercancel', () => {
+            holdGravityVortex.active = false;
+        });
+
+        // HUD Element References & Event Wiring
+        const hudTopLeft = document.getElementById('hudTopLeft');
+        const hudTopRight = document.getElementById('hudTopRight');
+        const toggleHudBtn = document.getElementById('toggleHudBtn');
+        const eyeOpenIcon = document.getElementById('eyeOpenIcon');
+        const eyeClosedIcon = document.getElementById('eyeClosedIcon');
         const shockwaveMenuBtn = document.getElementById('shockwaveMenuBtn');
         const shockwaveHudPanel = document.getElementById('shockwaveHudPanel');
         const currentWaveModeLabel = document.getElementById('currentWaveModeLabel');
         const waveSizeBtns = document.querySelectorAll('.wave-size-btn');
         const waveOptionBtns = document.querySelectorAll('.wave-opt-btn');
 
-        if (shockwaveMenuBtn && shockwaveHudPanel) {
-            shockwaveMenuBtn.addEventListener('click', () => {
-                shockwaveHudPanel.classList.toggle('hidden');
-            });
-        }
+        let hudVisible = true;
+        toggleHudBtn.addEventListener('click', () => {
+            hudVisible = !hudVisible;
+            hudTopLeft.classList.toggle('hidden', !hudVisible);
+            hudTopRight.classList.toggle('hidden', !hudVisible);
+            shockwaveMenuBtn.classList.toggle('hidden', !hudVisible);
+            if (!hudVisible) {
+                shockwaveHudPanel.classList.add('hidden');
+            }
+            eyeOpenIcon.classList.toggle('hidden', !hudVisible);
+            eyeClosedIcon.classList.toggle('hidden', hudVisible);
+            toggleHudBtn.title = hudVisible ? 'Hide HUD' : 'Show HUD';
+        });
+
+        shockwaveMenuBtn.addEventListener('click', () => {
+            shockwaveHudPanel.classList.toggle('hidden');
+        });
 
         waveSizeBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
-                const selectedSize = btn.getAttribute('data-wave-size');
-                if (!selectedSize) return;
-                clickShockwaveSize = selectedSize;
+                clickShockwaveSize = btn.dataset.waveSize;
                 waveSizeBtns.forEach((b) => {
-                    const isActive = b.getAttribute('data-wave-size') === selectedSize;
-                    b.classList.toggle('bg-[#ff0000]', isActive);
-                    b.classList.toggle('!text-black', isActive);
+                    b.classList.remove('bg-[#ff0000]', '!text-black');
                 });
+                btn.classList.add('bg-[#ff0000]', '!text-black');
             });
         });
 
         waveOptionBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
-                const selectedMode = btn.getAttribute('data-wave-mode');
-                if (!selectedMode) return;
-                clickShockwaveMode = selectedMode;
-                if (currentWaveModeLabel) {
-                    currentWaveModeLabel.textContent = selectedMode;
-                }
+                clickShockwaveMode = btn.dataset.waveMode;
+                holdGravityVortex.active = false;
+                currentWaveModeLabel.textContent = btn.textContent.trim();
                 waveOptionBtns.forEach((b) => {
-                    const isActive = b.getAttribute('data-wave-mode') === selectedMode;
-                    b.classList.toggle('bg-[#ff0000]', isActive);
-                    b.classList.toggle('!text-black', isActive);
+                    b.classList.remove('bg-[#ff0000]', '!text-black');
                 });
+                btn.classList.add('bg-[#ff0000]', '!text-black');
             });
         });
 
-        // Force Laser Button
-        const forceLaserBtn = document.getElementById('forceLaserBtn');
-        if (forceLaserBtn) {
-            forceLaserBtn.addEventListener('click', () => {
-                let tesseract = null;
-                for (let i = 0; i < entities.length; i++) {
-                    if (entities[i].isOmni && entities[i].omniType === 'TESSERACT') {
-                        tesseract = entities[i];
-                        break;
-                    }
-                }
-                if (!tesseract && entities.length > 0) {
-                    tesseract = entities[0];
-                    tesseract.reset(true, 'TESSERACT');
-                }
-                if (tesseract) {
-                    tesseract.startTesseractCharge();
-                }
-            });
-        }
-
-        // Force Omni Spawn Button (Spawns an inactive non-Tesseract Omni Star at the bottom)
-        const forceOmniBtn = document.getElementById('forceOmniBtn');
-        if (forceOmniBtn) {
-            forceOmniBtn.addEventListener('click', () => {
-                const inactiveOmnis = [];
-                for (let i = 0; i < STANDARD_OMNI_TYPES.length; i++) {
-                    const t = STANDARD_OMNI_TYPES[i];
-                    if (!activeOmniCounts[t]) inactiveOmnis.push(t);
-                }
-
-                if (inactiveOmnis.length === 0) {
-                    forceOmniBtn.textContent = 'ALL OMNIS ACTIVE';
-                    setTimeout(() => { forceOmniBtn.textContent = 'FORCE OMNI SPAWN'; }, 1200);
-                    return;
-                }
-
-                const chosenOmni = inactiveOmnis[Math.floor(Math.random() * inactiveOmnis.length)];
-                for (let i = 0; i < entities.length; i++) {
-                    if (!entities[i].isOmni) {
-                        const ent = entities[i];
-                        ent.reset(false, chosenOmni);
-                        ent.x = width * (0.15 + Math.random() * 0.7);
-                        ent.y = height + 24;
-                        break;
-                    }
-                }
-            });
-        }
-
-        // Force Rare Spawn Button (Spawns or Upgrades into a single Rare Omni Variant; disabled while any rare is active)
-        const forceRareBtn = document.getElementById('forceRareBtn');
-        if (forceRareBtn) {
-            forceRareBtn.addEventListener('click', () => {
-                if (hasActiveRareOmni()) {
-                    updateRareSpawnButtonState();
-                    return;
-                }
-
-                const rareCandidates = [
-                    { omniType: 'HIGH_TECH_STAR', prop: 'highTechVariant', rareVal: 'MOTHERSHIP', scale: 2.0 },
-                    { omniType: 'RGB_PRISM', prop: 'prismVariant', rareVal: 'AWAKENED', scale: 1.5 },
-                    { omniType: 'GODLY_RUBIK', prop: 'rubikVariant', rareVal: 'GAMBLING_DICE', scale: 1.5 },
-                    { omniType: 'BLACK_HOLE', prop: 'blackHoleVariant', rareVal: 'MONO_HOLE', scale: 1.5 },
-                    { omniType: 'THE_SHIP', prop: 'shipVariant', rareVal: 'SUPER_SHIP', fixedSize: 11 * 1.5 }
-                ];
-
-                // Shuffle candidates so each click picks a random rare variant
-                for (let i = rareCandidates.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    const tmp = rareCandidates[i];
-                    rareCandidates[i] = rareCandidates[j];
-                    rareCandidates[j] = tmp;
-                }
-
-                // 1. Prefer spawning an inactive Omni type directly as its rare version at the bottom
-                for (let c = 0; c < rareCandidates.length; c++) {
-                    const cand = rareCandidates[c];
-                    if (!activeOmniCounts[cand.omniType]) {
-                        for (let i = 0; i < entities.length; i++) {
-                            if (!entities[i].isOmni) {
-                                const ent = entities[i];
-                                ent.reset(false, cand.omniType);
-                                ent.x = width * (0.15 + Math.random() * 0.7);
-                                ent.y = height + 24;
-                                if (ent[cand.prop] !== cand.rareVal) {
-                                    ent[cand.prop] = cand.rareVal;
-                                    ent.size = cand.fixedSize ? cand.fixedSize : (13 + Math.random() * 4) * cand.scale;
-                                }
-                                updateRareSpawnButtonState();
-                                return;
-                            }
-                        }
-                    }
-                }
-
-                // 2. Otherwise upgrade an active non-rare Omni Star into its rare variant and position at bottom
-                for (let c = 0; c < rareCandidates.length; c++) {
-                    const cand = rareCandidates[c];
-                    for (let i = 0; i < entities.length; i++) {
-                        const ent = entities[i];
-                        if (ent.isOmni && ent.omniType === cand.omniType && ent[cand.prop] !== cand.rareVal) {
-                            ent[cand.prop] = cand.rareVal;
-                            ent.size = cand.fixedSize ? cand.fixedSize : (13 + Math.random() * 4) * cand.scale;
-                            ent.x = width * (0.15 + Math.random() * 0.7);
-                            ent.y = height + 24;
-                            updateRareSpawnButtonState();
-                            return;
-                        }
-                    }
-                }
-            });
-        }
-
-        // Helper to clear any active beams/missiles tied to a removed Omni Star
-        function cleanupOmniAttachments(ent) {
-            for (let j = tesseractLasers.length - 1; j >= 0; j--) {
-                if (tesseractLasers[j].owner === ent) tesseractLasers.splice(j, 1);
-            }
-            for (let j = rgbPrismBeams.length - 1; j >= 0; j--) {
-                if (rgbPrismBeams[j].owner === ent) rgbPrismBeams.splice(j, 1);
-            }
-            for (let j = rubikBeams.length - 1; j >= 0; j--) {
-                if (rubikBeams[j].owner === ent) rubikBeams.splice(j, 1);
-            }
-        }
-
-        // Force Remove Omni Button (Removes a random active non-rare Omni Star, excluding rares & the 4D Tesseract)
-        const forceRemoveOmniBtn = document.getElementById('forceRemoveOmniBtn');
-        if (forceRemoveOmniBtn) {
-            forceRemoveOmniBtn.addEventListener('click', () => {
-                const activeOmnis = [];
-                for (let i = 0; i < entities.length; i++) {
-                    const ent = entities[i];
-                    const isTrueRare = ent.isOmni && (
-                        (ent.omniType === 'HIGH_TECH_STAR' && ent.highTechVariant === 'MOTHERSHIP') ||
-                        (ent.omniType === 'RGB_PRISM' && ent.prismVariant === 'AWAKENED') ||
-                        (ent.omniType === 'GODLY_RUBIK' && ent.rubikVariant === 'GAMBLING_DICE') ||
-                        (ent.omniType === 'BLACK_HOLE' && ent.blackHoleVariant === 'MONO_HOLE') ||
-                        (ent.omniType === 'THE_SHIP' && ent.shipVariant === 'SUPER_SHIP')
-                    );
-                    if (ent.isOmni && ent.omniType !== 'TESSERACT' && !isTrueRare) {
-                        activeOmnis.push(ent);
-                    }
-                }
-
-                if (activeOmnis.length === 0) {
-                    forceRemoveOmniBtn.textContent = 'NO OMNIS ACTIVE';
-                    setTimeout(() => { forceRemoveOmniBtn.textContent = 'FORCE REMOVE OMNI'; }, 1200);
-                    return;
-                }
-
-                const chosen = activeOmnis[Math.floor(Math.random() * activeOmnis.length)];
-                const ox = chosen.x;
-                const oy = chosen.y;
-
-                cleanupOmniAttachments(chosen);
-                chosen.isRgbOmni = false;
-                chosen.reset(false, 'NONE');
-
-                pulses.push({
-                    x: ox,
-                    y: oy,
-                    r: 8,
-                    prevR: 0,
-                    maxR: 150,
-                    speed: 5.0,
-                    alpha: 1.0,
-                    hitSet: new Set()
-                });
-            });
-        }
-        // Force Remove Rare Button (Removes a random active Rare Omni Variant only)
-        const forceRemoveRareBtn = document.getElementById('forceRemoveRareBtn');
-        if (forceRemoveRareBtn) {
-            forceRemoveRareBtn.addEventListener('click', () => {
-                const activeRares = [];
-                for (let i = 0; i < entities.length; i++) {
-                    const ent = entities[i];
-                    const isTrueRare = ent.isOmni && (
-                        (ent.omniType === 'HIGH_TECH_STAR' && ent.highTechVariant === 'MOTHERSHIP') ||
-                        (ent.omniType === 'RGB_PRISM' && ent.prismVariant === 'AWAKENED') ||
-                        (ent.omniType === 'GODLY_RUBIK' && ent.rubikVariant === 'GAMBLING_DICE') ||
-                        (ent.omniType === 'BLACK_HOLE' && ent.blackHoleVariant === 'MONO_HOLE') ||
-                        (ent.omniType === 'THE_SHIP' && ent.shipVariant === 'SUPER_SHIP')
-                    );
-                    if (isTrueRare) {
-                        activeRares.push(ent);
-                    }
-                }
-
-                if (activeRares.length === 0) {
-                    forceRemoveRareBtn.textContent = 'NO RARES ACTIVE';
-                    setTimeout(() => { forceRemoveRareBtn.textContent = 'FORCE REMOVE RARE'; }, 1200);
-                    return;
-                }
-
-                const chosen = activeRares[Math.floor(Math.random() * activeRares.length)];
-                const rx = chosen.x;
-                const ry = chosen.y;
-
-                cleanupOmniAttachments(chosen);
-                chosen.isRgbOmni = false;
-                chosen.reset(false, 'NONE');
-                updateRareSpawnButtonState();
-
-                pulses.push({
-                    x: rx,
-                    y: ry,
-                    r: 8,
-                    prevR: 0,
-                    maxR: 170,
-                    speed: 5.2,
-                    alpha: 1.0,
-                    hitSet: new Set()
-                });
-            });
-        }
-
-        // Bottom-Left Eye Toggle Button (Hides / Restores Top HUD Controls & Shockwave Menu)
-        const toggleHudBtn = document.getElementById('toggleHudBtn');
-        const hudTopLeft = document.getElementById('hudTopLeft');
-        const hudTopRight = document.getElementById('hudTopRight');
-        const eyeOpenIcon = document.getElementById('eyeOpenIcon');
-        const eyeClosedIcon = document.getElementById('eyeClosedIcon');
-        let isHudHidden = false;
-
-        if (toggleHudBtn) {
-            toggleHudBtn.addEventListener('click', () => {
-                isHudHidden = !isHudHidden;
-                if (hudTopLeft) hudTopLeft.classList.toggle('hidden', isHudHidden);
-                if (hudTopRight) hudTopRight.classList.toggle('hidden', isHudHidden);
-                if (shockwaveMenuBtn) shockwaveMenuBtn.classList.toggle('hidden', isHudHidden);
-                if (shockwaveHudPanel && isHudHidden) shockwaveHudPanel.classList.add('hidden');
-                if (eyeOpenIcon) eyeOpenIcon.classList.toggle('hidden', isHudHidden);
-                if (eyeClosedIcon) eyeClosedIcon.classList.toggle('hidden', !isHudHidden);
-                toggleHudBtn.title = isHudHidden ? 'Show HUD' : 'Hide HUD';
-            });
-        }
-
-        // Star Count Slider Listener
+        // Star Count Slider
         const starCountSlider = document.getElementById('starCountSlider');
         const starCountValue = document.getElementById('starCountValue');
-        if (starCountSlider) {
-            starCountSlider.addEventListener('input', (e) => {
-                customStarTarget = parseInt(e.target.value, 10);
-                if (starCountValue) starCountValue.textContent = customStarTarget;
-                adjustStarPopulation();
-            });
-        }
+        starCountSlider.addEventListener('input', (e) => {
+            customStarTarget = parseInt(e.target.value, 10);
+            starCountValue.textContent = customStarTarget;
+            adjustStarPopulation();
+        });
 
-        // Top-Right Feature On/Off Toggle Buttons
-        function bindTopRightToggle(btnId, getState, setState) {
-            const btn = document.getElementById(btnId);
-            if (!btn) return;
-            const statusSpan = btn.querySelector('span:last-child');
-            const syncVisual = () => {
-                const isOn = getState();
-                if (statusSpan) {
-                    statusSpan.textContent = isOn ? 'ON' : 'OFF';
-                    statusSpan.className = isOn ? 'text-[#ff0000]' : 'text-white/50';
+        // Top-Left Force Spawn / Remove Controls
+        document.getElementById('forceOmniBtn').addEventListener('click', () => {
+            const inactive = ALL_OMNI_TYPES.filter((t) => !activeOmniCounts[t]);
+            if (inactive.length === 0) return;
+            const chosen = inactive[Math.floor(Math.random() * inactive.length)];
+            const candidate = entities.find((e) => !e.isOmni);
+            if (candidate) {
+                candidate.reset(true, chosen);
+            } else {
+                entities.push(new SpaceEntity(true, chosen));
+            }
+        });
+
+        document.getElementById('forceRareBtn').addEventListener('click', () => {
+            if (hasActiveRareOmni()) return;
+            const rarePool = [
+                { type: 'HIGH_TECH_STAR', apply: (e) => { e.highTechVariant = 'MOTHERSHIP'; e.size *= 2.0; } },
+                { type: 'RGB_PRISM', apply: (e) => { e.prismVariant = 'AWAKENED'; e.size *= 1.5; } },
+                { type: 'GODLY_RUBIK', apply: (e) => { e.rubikVariant = 'GAMBLING_DICE'; e.size *= 1.5; } },
+                { type: 'BLACK_HOLE', apply: (e) => { e.blackHoleVariant = 'MONO_HOLE'; e.size *= 1.5; } },
+                { type: 'THE_SHIP', apply: (e) => { e.shipVariant = 'SUPER_SHIP'; e.size = 11 * 1.5; e.shipDynamicSpeed = 3.4; } }
+            ];
+            const available = rarePool.filter((r) => !activeOmniCounts[r.type]);
+            const pick = (available.length > 0 ? available : rarePool)[Math.floor(Math.random() * (available.length > 0 ? available.length : rarePool.length))];
+
+            let targetEnt = entities.find((e) => e.isOmni && e.omniType === pick.type) || entities.find((e) => !e.isOmni);
+            if (targetEnt) {
+                if (targetEnt.isOmni && targetEnt.omniType === pick.type) {
+                    targetEnt.reset(true, 'NONE');
                 }
-                btn.classList.toggle('btn-toggle-off', !isOn);
-            };
-            syncVisual();
+                targetEnt.reset(true, pick.type);
+                pick.apply(targetEnt);
+            }
+        });
+
+        document.getElementById('forceRemoveOmniBtn').addEventListener('click', () => {
+            for (let i = 0; i < entities.length; i++) {
+                if (entities[i].isOmni) {
+                    entities[i].reset(true, 'NONE');
+                }
+            }
+            tesseractLasers.length = 0;
+            rebuildOmniCounts();
+        });
+
+        document.getElementById('forceRemoveRareBtn').addEventListener('click', () => {
+            for (let i = 0; i < entities.length; i++) {
+                const e = entities[i];
+                if (e.isOmni && (
+                    (e.omniType === 'HIGH_TECH_STAR' && e.highTechVariant === 'MOTHERSHIP') ||
+                    (e.omniType === 'RGB_PRISM' && e.prismVariant === 'AWAKENED') ||
+                    (e.omniType === 'GODLY_RUBIK' && e.rubikVariant === 'GAMBLING_DICE') ||
+                    (e.omniType === 'BLACK_HOLE' && e.blackHoleVariant === 'MONO_HOLE') ||
+                    (e.omniType === 'THE_SHIP' && e.shipVariant === 'SUPER_SHIP')
+                )) {
+                    e.reset(true, 'NONE');
+                }
+            }
+            rebuildOmniCounts();
+        });
+
+        // Top-Right Force Laser & Feature On/Off Toggles
+        document.getElementById('forceLaserBtn').addEventListener('click', () => {
+            let tess = entities.find((e) => e.isOmni && e.omniType === 'TESSERACT');
+            if (!tess) {
+                const candidate = entities.find((e) => !e.isOmni);
+                if (candidate) {
+                    candidate.reset(true, 'TESSERACT');
+                    tess = candidate;
+                }
+            }
+            if (tess) {
+                tess.startTesseractCharge();
+            }
+        });
+
+        function bindFeatureToggle(btnId, getter, setter) {
+            const btn = document.getElementById(btnId);
+            const stateSpan = btn.querySelector('span:last-child');
             btn.addEventListener('click', () => {
-                setState(!getState());
-                syncVisual();
+                const next = !getter();
+                setter(next);
+                stateSpan.textContent = next ? 'ON' : 'OFF';
+                btn.classList.toggle('btn-toggle-off', !next);
             });
         }
 
-        bindTopRightToggle('toggleOmniSpawnsBtn', () => enableOmniSpawns, (v) => { enableOmniSpawns = v; });
-        bindTopRightToggle('toggleRareSpawnsBtn', () => enableRareSpawns, (v) => { enableRareSpawns = v; });
-        bindTopRightToggle('toggleTesseractLaserBtn', () => enableTesseractLaser, (v) => { enableTesseractLaser = v; });
-        bindTopRightToggle('toggleOmniAttacksBtn', () => enableOmniAttacks, (v) => { enableOmniAttacks = v; });
+        bindFeatureToggle('toggleOmniSpawnsBtn', () => enableOmniSpawns, (v) => { enableOmniSpawns = v; });
+        bindFeatureToggle('toggleRareSpawnsBtn', () => enableRareSpawns, (v) => { enableRareSpawns = v; });
+        bindFeatureToggle('toggleTesseractLaserBtn', () => enableTesseractLaser, (v) => { enableTesseractLaser = v; });
+        bindFeatureToggle('toggleOmniAttacksBtn', () => enableOmniAttacks, (v) => { enableOmniAttacks = v; });
 
         /**
-         * Main 60FPS Animation Loop
+         * Main 60fps Animation & Simulation Loop
          */
         function animate() {
             globalTime++;
 
-            // Pure #000000 Deep Space Void
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(0, 0, width, height);
+            // Steady-rate star respawn processor
+            if (pendingStarRespawns > 0) {
+                starRespawnAccumulator += STEADY_STAR_SPAWN_RATE;
+                while (starRespawnAccumulator >= 1 && pendingStarRespawns > 0) {
+                    starRespawnAccumulator -= 1;
+                    pendingStarRespawns--;
+                    entities.push(new SpaceEntity(false, 'NONE'));
+                }
+            } else {
+                starRespawnAccumulator = 0;
+            }
 
-            // Apply micro-camera recoil shake during 4D Tesseract hyper-beam discharge
             ctx.save();
             if (screenShake > 0.1) {
                 const sx = (Math.random() - 0.5) * screenShake;
@@ -4634,72 +4525,40 @@
                 screenShake = 0;
             }
 
-            // Faint High-Tech Crimson Coordinate Grid
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(-20, -20, width + 40, height + 40);
+
             drawTechBackgroundGrid();
+            updateAndDrawHoldGravityVortex();
 
-            // Replenish destroyed stars at a steady, uniform spawn speed regardless of mass destruction
-            if (pendingStarRespawns > 0) {
-                starRespawnAccumulator += STEADY_STAR_SPAWN_RATE;
-                while (starRespawnAccumulator >= 1 && pendingStarRespawns > 0) {
-                    starRespawnAccumulator -= 1;
-                    pendingStarRespawns--;
-                    entities.push(new SpaceEntity(false));
-                }
-            } else {
-                starRespawnAccumulator = 0;
-            }
-
-            // Update & Render Regular Stars first, deferring Omni Stars to render cleanly on top
-            const omniLayer = [];
             for (let i = entities.length - 1; i >= 0; i--) {
                 const ent = entities[i];
-                if (!ent) continue;
-                ent.update();
+                if (ent) {
+                    ent.update();
+                }
             }
+
             for (let i = 0; i < entities.length; i++) {
-                const ent = entities[i];
-                if (ent.isOmni) {
-                    omniLayer.push(ent);
-                } else {
-                    ent.draw(ctx);
-                }
+                entities[i].draw(ctx);
             }
 
-            // Render Omni Stars above normal stars (with RGB spectrum hue-rotate filter if converted via 777 Jackpot!)
-            for (let i = 0; i < omniLayer.length; i++) {
-                const omni = omniLayer[i];
-                if (omni.isRgbOmni) {
-                    ctx.save();
-                    ctx.filter = `hue-rotate(${(globalTime * 6 + (omni.rgbHueOffset || 0)) % 360}deg) saturate(200%)`;
-                    omni.draw(ctx);
-                    ctx.restore();
-                } else {
-                    omni.draw(ctx);
-                }
-            }
-
-            // Update & Render 4D Tesseract Hyper-Beam, High-Tech Point-Defense, RGB Prism, Rubik & Gambling Slots
             updateAndDrawTesseractLasers();
             updateAndDrawHighTechBeams();
             updateAndDrawHighTechMissiles();
             window.updateAndDrawRgbPrismBeams();
             updateAndDrawRubikBeams();
             updateAndDrawGamblingSlots();
-
-            // Render Click Shockwaves
             updateAndDrawPulses();
-
-            // Keep FORCE RARE SPAWN button disabled whenever any rare Omni variant is on screen
             updateRareSpawnButtonState();
 
             ctx.restore();
-
             requestAnimationFrame(animate);
         }
 
-        // Initialize & Start
-        resizeCanvas();
-        animate();
+        window.onload = function () {
+            resizeCanvas();
+            animate();
+        };
     </script>
 </body>
 </html>
