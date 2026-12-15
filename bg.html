@@ -180,9 +180,21 @@
 
     <!-- Minimalist Top-Right Force Laser, Star Count Slider, & Feature On/Off Toggles -->
     <div id="hudTopRight" class="fixed top-2.5 right-2.5 z-10 pointer-events-auto flex flex-col items-end gap-1 transition-opacity duration-200">
-        <button id="forceLaserBtn" class="btn-tech hud-font text-[8px] font-bold px-2 py-1 rounded text-white tracking-wider cursor-pointer leading-none">
-            FORCE LASER
-        </button>
+        <div class="relative flex items-center gap-1">
+            <!-- Expandable TESS Attack Selector HUD (Next to FORCE TESS ATTACK) -->
+            <div id="tessAttackHudPanel" class="hidden tech-slider-panel rounded p-1 flex items-center gap-1">
+                <span class="hud-font text-[7px] font-bold text-white/70 px-1 tracking-wider">SELECT:</span>
+                <button data-tess-attack="LASER" class="tess-attack-opt-btn btn-tech hud-font text-[7.5px] font-bold px-1.5 py-1 rounded text-white tracking-wider cursor-pointer leading-none">
+                    HYPER BEAM
+                </button>
+                <button data-tess-attack="LIGHTNING" class="tess-attack-opt-btn btn-tech hud-font text-[7.5px] font-bold px-1.5 py-1 rounded text-white tracking-wider cursor-pointer leading-none">
+                    LIGHTNING
+                </button>
+            </div>
+            <button id="forceLaserBtn" class="btn-tech hud-font text-[8px] font-bold px-2 py-1 rounded text-white tracking-wider cursor-pointer leading-none">
+                FORCE TESS ATTACK
+            </button>
+        </div>
 
         <div class="tech-slider-panel rounded px-1.5 py-1 w-24 flex flex-col gap-0.5">
             <div class="flex items-center justify-between text-[7.5px] tracking-wider">
@@ -209,7 +221,7 @@
             <span class="text-[#ff0000]">ON</span>
         </button>
         <button id="toggleTesseractLaserBtn" class="btn-tech hud-font text-[7.5px] font-bold px-1.5 py-1 rounded text-white tracking-wider cursor-pointer w-28 flex items-center justify-between leading-none">
-            <span>TESS LASER</span>
+            <span>TESS ATTACKS</span>
             <span class="text-[#ff0000]">ON</span>
         </button>
         <button id="toggleOmniAttacksBtn" class="btn-tech hud-font text-[7.5px] font-bold px-1.5 py-1 rounded text-white tracking-wider cursor-pointer w-28 flex items-center justify-between leading-none">
@@ -350,6 +362,7 @@
         };
         const pulses = [];
         const tesseractLasers = [];
+        const tesseractLightnings = [];
         const highTechBeams = [];
         const highTechMissiles = [];
         const rubikBeams = [];
@@ -375,13 +388,13 @@
         ];
 
         const ALL_OMNI_TYPES = [
-            'TESSERACT',
             'HIGH_TECH_STAR',
             'RGB_PRISM',
             'GODLY_RUBIK',
             'BLACK_HOLE',
             'THE_SHIP'
         ];
+        let activeTessCount = 0;
 
         function rebuildGridCache() {
             const gridSize = 90;
@@ -408,30 +421,34 @@
             for (let k = 0; k < ALL_OMNI_TYPES.length; k++) {
                 activeOmniCounts[ALL_OMNI_TYPES[k]] = 0;
             }
+            activeTessCount = 0;
             for (let i = 0; i < entities.length; i++) {
                 const e = entities[i];
-                if (e.isOmni && e.omniType) {
+                if (e.isTess) {
+                    activeTessCount++;
+                } else if (e.isOmni && e.omniType) {
                     activeOmniCounts[e.omniType] = (activeOmniCounts[e.omniType] || 0) + 1;
                 }
             }
         }
 
-        /**
-         * Returns true if any rare Omni variant (Mothership, Awakened Prism,
-         * Godly Gambling Dice, Mono Hole, or Super Ship) is currently on screen
-         */
+        function isRareOmniEntity(ent) {
+            return Boolean(
+                ent &&
+                ent.isOmni &&
+                (
+                    ent.highTechVariant === 'MOTHERSHIP' ||
+                    ent.prismVariant === 'AWAKENED' ||
+                    ent.rubikVariant === 'GAMBLING_DICE' ||
+                    ent.blackHoleVariant === 'MONO_HOLE' ||
+                    ent.shipVariant === 'SUPER_SHIP'
+                )
+            );
+        }
+
         function hasActiveRareOmni() {
             for (let i = 0; i < entities.length; i++) {
-                const e = entities[i];
-                if (e.isOmni && (
-                    (e.omniType === 'HIGH_TECH_STAR' && e.highTechVariant === 'MOTHERSHIP') ||
-                    (e.omniType === 'RGB_PRISM' && e.prismVariant === 'AWAKENED') ||
-                    (e.omniType === 'GODLY_RUBIK' && e.rubikVariant === 'GAMBLING_DICE') ||
-                    (e.omniType === 'BLACK_HOLE' && e.blackHoleVariant === 'MONO_HOLE') ||
-                    (e.omniType === 'THE_SHIP' && e.shipVariant === 'SUPER_SHIP')
-                )) {
-                    return true;
-                }
+                if (isRareOmniEntity(entities[i])) return true;
             }
             return false;
         }
@@ -472,11 +489,18 @@
                 readout.textContent = targetRegularCount;
             }
 
-            // Deduplicate Omni Stars so at most ONE of each Omni type exists on screen
+            // Deduplicate Omni Stars so at most ONE of each Omni type exists on screen, and ensure 1 TESS exists
             const seenOmniTypes = new Set();
+            let hasTess = false;
             for (let i = 0; i < entities.length; i++) {
                 const ent = entities[i];
-                if (ent.isOmni) {
+                if (ent.isTess) {
+                    if (hasTess) {
+                        ent.reset(true, 'NONE');
+                    } else {
+                        hasTess = true;
+                    }
+                } else if (ent.isOmni) {
                     if (seenOmniTypes.has(ent.omniType)) {
                         ent.reset(true, 'NONE');
                     } else {
@@ -485,16 +509,16 @@
                 }
             }
 
-            // Ensure at least one Omni Star (defaulting to Tesseract) is active initially
-            if (seenOmniTypes.size === 0) {
+            // Ensure the dedicated TESS entity is active initially
+            if (!hasTess) {
                 entities.push(new SpaceEntity(true, 'TESSERACT'));
             }
             rebuildOmniCounts();
 
-            // Count only regular stars (exclude all active Omni Stars)
+            // Count only regular stars (exclude TESS and all active Omni Stars)
             let regularCount = 0;
             for (let i = 0; i < entities.length; i++) {
-                if (!entities[i].isOmni) regularCount++;
+                if (!entities[i].isOmni && !entities[i].isTess) regularCount++;
             }
 
             // Fill up to target regular star count (forced normal stars so slider never spawns Omni Stars)
@@ -511,7 +535,7 @@
                 }
                 let removed = false;
                 for (let i = entities.length - 1; i >= 0; i--) {
-                    if (!entities[i].isOmni) {
+                    if (!entities[i].isOmni && !entities[i].isTess) {
                         entities.splice(i, 1);
                         regularCount--;
                         removed = true;
@@ -540,17 +564,23 @@
         class SpaceEntity {
             constructor(randomY = false, forcedOmniType = null) {
                 this.isOmni = false;
+                this.isTess = false;
                 this.omniType = null;
                 this.reset(randomY, forcedOmniType);
             }
 
             reset(randomY = false, forcedOmniType = null) {
-                // Decrement previous Omni type count if this entity was an Omni Star
-                if (this.isOmni && this.omniType && activeOmniCounts[this.omniType] > 0) {
+                // Decrement previous TESS or Omni type count if applicable
+                if (this.isTess && activeTessCount > 0) {
+                    activeTessCount--;
+                } else if (this.isOmni && this.omniType && activeOmniCounts[this.omniType] > 0) {
                     activeOmniCounts[this.omniType]--;
                 }
 
-                // Clear any previous Omni variant flags
+                // Clear any previous Omni or TESS flags
+                this.isOmni = false;
+                this.isTess = false;
+                this.omniType = null;
                 this.highTechVariant = null;
                 this.prismVariant = null;
                 this.rubikVariant = null;
@@ -563,17 +593,25 @@
 
                 if (forcedOmniType === 'NONE') {
                     this.isOmni = false;
+                    this.isTess = false;
                     this.omniType = null;
+                } else if (forcedOmniType === 'TESSERACT' || forcedOmniType === 'TESS') {
+                    if (activeTessCount === 0) {
+                        this.isTess = true;
+                        this.isOmni = false;
+                        this.omniType = 'TESSERACT';
+                        activeTessCount = 1;
+                        if (!randomY) {
+                            this.x = width * 0.5 + (Math.random() - 0.5) * (width * 0.4);
+                            this.y = height * 0.5 + (Math.random() - 0.5) * (height * 0.4);
+                        }
+                    }
                 } else if (forcedOmniType) {
                     // O(1) check to ensure only one of each Omni type is active
                     if (!activeOmniCounts[forcedOmniType]) {
                         this.isOmni = true;
                         this.omniType = forcedOmniType;
                         activeOmniCounts[forcedOmniType] = 1;
-                        if (forcedOmniType === 'TESSERACT' && !randomY) {
-                            this.x = width * 0.5 + (Math.random() - 0.5) * (width * 0.4);
-                            this.y = height * 0.5 + (Math.random() - 0.5) * (height * 0.4);
-                        }
                     } else {
                         this.isOmni = false;
                         this.omniType = null;
@@ -601,10 +639,6 @@
                         this.isOmni = true;
                         this.omniType = chosen;
                         activeOmniCounts[chosen] = 1;
-                        if (chosen === 'TESSERACT' && !randomY) {
-                            this.x = width * 0.5 + (Math.random() - 0.5) * (width * 0.4);
-                            this.y = height * 0.5 + (Math.random() - 0.5) * (height * 0.4);
-                        }
                     } else {
                         this.isOmni = false;
                         this.omniType = null;
@@ -618,37 +652,38 @@
                 this.rot = Math.random() * Math.PI * 2;
                 this.phase = Math.random() * Math.PI * 2;
 
-                if (this.isOmni) {
+                if (this.isTess) {
+                    // Dedicated 4D TESS entity (separate from Omni Stars)
+                    this.size = 16;
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2.6 + Math.random() * 0.8;
+                    this.vx = Math.cos(angle) * speed;
+                    this.vy = Math.sin(angle) * speed;
+                    this.rotSpeed = 0.032;
+
+                    // Combat timers (fires every 60 seconds)
+                    this.laserCooldown = 60 * 60;
+                    this.laserChargeTimer = 0;
+                    this.laserChargeDuration = 240;
+                    this.laserFiringTimer = 0;
+                    this.laserTargetAngle = 0;
+                    this.attackMode = 'LASER';
+                    this.lightningTargetStar = null;
+                    this.chargeParticles = [];
+                    this.trail = [];
+                } else if (this.isOmni) {
                     // Slow, majestic upward drift for standard Omni Stars
                     this.vy = -(0.12 + Math.random() * 0.14);
                     this.vx = (Math.random() - 0.5) * 0.05;
                     this.rotSpeed = (Math.random() - 0.5) * 0.008;
                     this.size = 13 + Math.random() * 4;
 
-                    if (this.omniType === 'TESSERACT') {
-                        // Fast roaming 4D Tesseract that stays on screen (size unchanged)
-                        this.size = 16;
-                        const angle = Math.random() * Math.PI * 2;
-                        const speed = 2.6 + Math.random() * 0.8;
-                        this.vx = Math.cos(angle) * speed;
-                        this.vy = Math.sin(angle) * speed;
-                        this.rotSpeed = 0.032;
-
-                        // Laser combat timers (fires every 60 seconds)
-                        this.laserCooldown = 60 * 60;
-                        this.laserChargeTimer = 0;
-                        this.laserChargeDuration = 240;
-                        this.laserFiringTimer = 0;
-                        this.laserTargetAngle = 0;
-                        this.chargeParticles = [];
-                        this.trail = [];
-                    } else if (this.omniType === 'HIGH_TECH_STAR') {
-                        // Roll High-Tech Star variant: 10% Mothership (only if rare spawns enabled & no rare is on screen), or equal split between Normal, Orbit, and Missile
+                    if (this.omniType === 'HIGH_TECH_STAR') {
                         const allowRare = enableRareSpawns && !hasActiveRareOmni();
                         const roll = Math.random();
                         if (allowRare && roll < 0.10) {
                             this.highTechVariant = 'MOTHERSHIP';
-                            this.size *= 2.0; // 100% larger
+                            this.size *= 2.0;
                         } else if (roll < 0.40) {
                             this.highTechVariant = 'NORMAL';
                         } else if (roll < 0.70) {
@@ -751,7 +786,7 @@
                         this.superHasSpawnedEscorts = false; // One-time deployment flag
                         this.speedyHyperCooldown = 240 + Math.floor(Math.random() * 360); // Random initial trigger before 15s cooldown loop
                         this.speedyHyperTimer = 0; // Active 5-second (300-frame) hyper-speed hunter timer
-                        this.shipLaserCooldown = 25;
+                        this.shipLaserCooldown = this.shipVariant === 'NORMAL' ? 60 : 25;
                         this.tankLaserCooldown = 600; // Tank fires every 10 seconds (600 frames)
                         this.tankLaserFiringTimer = 0;
                         this.tankLaserAngle = angle;
@@ -842,9 +877,8 @@
                     this.pushVx = 0;
                     this.pushVy = 0;
                 }
-
-                // OMNI: 4D TESSERACT (Roams screen + charges & fires dimensional hyper-beam every 60 sec)
-                if (this.isOmni && this.omniType === 'TESSERACT') {
+                // TESS: 4D Tesseract (Roams screen + charges & fires dimensional hyper-beam or lightning)
+                if (this.isTess) {
                     this.rot += this.rotSpeed;
                     this.phase += 0.024;
 
@@ -860,6 +894,19 @@
                     if (this.laserChargeTimer > 0) {
                         this.laserChargeTimer--;
                         const progress = 1 - this.laserChargeTimer / this.laserChargeDuration;
+
+                        if (
+                            this.attackMode === 'LIGHTNING' &&
+                            this.lightningTargetStar &&
+                            !this.lightningTargetStar.isOmni &&
+                            !this.lightningTargetStar.isTess &&
+                            entities.includes(this.lightningTargetStar)
+                        ) {
+                            this.laserTargetAngle = Math.atan2(
+                                this.lightningTargetStar.y - this.y,
+                                this.lightningTargetStar.x - this.x
+                            );
+                        }
 
                         // Spawn imploding siphon particles around the Tesseract
                         if (Math.random() < 0.65) {
@@ -885,25 +932,32 @@
                         }
 
                         if (this.laserChargeTimer <= 0) {
-                            this.laserFiringTimer = 95;
-                            screenShake = 11;
-                            tesseractLasers.push({
-                                owner: this,
-                                angle: this.laserTargetAngle,
-                                life: 95,
-                                maxLife: 95
-                            });
-                            pulses.push({
-                                x: this.x,
-                                y: this.y,
-                                r: 12,
-                                prevR: 0,
-                                maxR: Math.max(width, height) * 0.75,
-                                speed: 9.5,
-                                alpha: 1.0,
-                                isTesseractWave: true,
-                                hitSet: new Set()
-                            });
+                            if (this.attackMode === 'LIGHTNING') {
+                                this.laserFiringTimer = 34;
+                                screenShake = 7.5;
+                                triggerTesseractLightning(this, this.lightningTargetStar);
+                                this.lightningTargetStar = null;
+                            } else {
+                                this.laserFiringTimer = 95;
+                                screenShake = 11;
+                                tesseractLasers.push({
+                                    owner: this,
+                                    angle: this.laserTargetAngle,
+                                    life: 95,
+                                    maxLife: 95
+                                });
+                                pulses.push({
+                                    x: this.x,
+                                    y: this.y,
+                                    r: 12,
+                                    prevR: 0,
+                                    maxR: Math.max(width, height) * 0.75,
+                                    speed: 9.5,
+                                    alpha: 1.0,
+                                    isTesseractWave: true,
+                                    hitSet: new Set()
+                                });
+                            }
                         }
                         return;
                     }
@@ -1098,7 +1152,7 @@
                                 let minDistSq = Infinity;
                                 for (let i = 0; i < entities.length; i++) {
                                     const cand = entities[i];
-                                    if (cand === this || cand.isOmni) continue;
+                                    if (cand === this || cand.isOmni || cand.isTess) continue;
                                     const dx = cand.x - this.x;
                                     const dy = cand.y - this.y;
                                     const dSq = dx * dx + dy * dy;
@@ -1204,7 +1258,7 @@
                                 let minDistSq = Infinity;
                                 for (let i = 0; i < entities.length; i++) {
                                     const cand = entities[i];
-                                    if (cand === this || cand.isOmni) continue;
+                                    if (cand === this || cand.isOmni || cand.isTess) continue;
                                     const dx = cand.x - this.x;
                                     const dy = cand.y - this.y;
                                     const dSq = dx * dx + dy * dy;
@@ -1232,7 +1286,7 @@
                                 const targets = [];
                                 for (let i = 0; i < entities.length; i++) {
                                     const target = entities[i];
-                                    if (target === this || target.isOmni) continue;
+                                    if (target === this || target.isOmni || target.isTess) continue;
                                     const dx = target.x - this.x;
                                     const dy = target.y - this.y;
                                     const dSq = dx * dx + dy * dy;
@@ -1275,6 +1329,9 @@
                         }
 
                         // Star collision & variant-specific beam/trail destruction
+                        if (variant === 'NORMAL' && this.shipLaserCooldown > 0) {
+                            this.shipLaserCooldown--;
+                        }
                         const tankBeamLen = this.size * 7.2;
                         const tankBeamHalfWidth = this.size * 1.55;
                         const tankAimCos = Math.cos(this.tankLaserAngle ?? this.shipHeading);
@@ -1291,7 +1348,7 @@
 
                         for (let i = entities.length - 1; i >= 0; i--) {
                             const target = entities[i];
-                            if (target === this || target.isOmni) continue;
+                            if (target === this || target.isOmni || target.isTess) continue;
 
                             const dx = target.x - this.x;
                             const dy = target.y - this.y;
@@ -1299,7 +1356,14 @@
                             let destroyed = false;
 
                             if (distSq <= touchRadiusSq) {
-                                destroyed = true;
+                                if (variant === 'NORMAL') {
+                                    if (this.shipLaserCooldown <= 0) {
+                                        destroyed = true;
+                                        this.shipLaserCooldown = 60; // 1-second firing cooldown
+                                    }
+                                } else {
+                                    destroyed = true;
+                                }
                             } else if (isTank && this.tankLaserFiringTimer > 0) {
                                 // Short-ranged, wide laser aimed at the closest star every 10 seconds
                                 const forwardDist = dx * tankAimCos + dy * tankAimSin;
@@ -1391,7 +1455,7 @@
 
                     for (let i = entities.length - 1; i >= 0; i--) {
                         const target = entities[i];
-                        if (target === this || target.isOmni) continue;
+                        if (target === this || target.isOmni || target.isTess) continue;
 
                         const dx = this.x - target.x;
                         const dy = this.y - target.y;
@@ -1456,7 +1520,7 @@
 
                             for (let i = 0; i < entities.length; i++) {
                                 const target = entities[i];
-                                if (target === this || target.isOmni) continue;
+                                if (target === this || target.isOmni || target.isTess) continue;
 
                                 const dx = target.x - this.x;
                                 const dy = target.y - this.y;
@@ -1522,7 +1586,7 @@
 
                                 for (let i = entities.length - 1; i >= 0; i--) {
                                     const target = entities[i];
-                                    if (target === this || target.isOmni) continue;
+                                    if (target === this || target.isOmni || target.isTess) continue;
 
                                     const dx = target.x - bx;
                                     const dy = target.y - by;
@@ -1562,7 +1626,7 @@
 
                             for (let i = 0; i < entities.length; i++) {
                                 const target = entities[i];
-                                if (target === this || target.isOmni) continue;
+                                if (target === this || target.isOmni || target.isTess) continue;
                                 const dx = target.x - this.x;
                                 const dy = target.y - this.y;
                                 const dSq = dx * dx + dy * dy;
@@ -1604,7 +1668,7 @@
                         // Track all locked target stars smoothly while charging
                         for (let tIdx = 0; tIdx < this.prismTargets.length; tIdx++) {
                             const entry = this.prismTargets[tIdx];
-                            if (entry.star && !entry.star.isOmni && entry.star.y > -50) {
+                            if (entry.star && !entry.star.isOmni && !entry.star.isTess && entry.star.y > -50) {
                                 entry.x = entry.star.x;
                                 entry.y = entry.star.y;
                             }
@@ -1620,7 +1684,7 @@
                                 const mode = entry.mode; // 'RGB' | 'MONO' | 'DISTORT'
                                 let keepTargetRef = false;
 
-                                if (targetStar && !targetStar.isOmni) {
+                                if (targetStar && !targetStar.isOmni && !targetStar.isTess) {
                                     if (mode === 'RGB') {
                                         // 25% chance for the struck star to fail and explode into a non-pushing RGB shockwave
                                         if (Math.random() < 0.25) {
@@ -1692,7 +1756,7 @@
                         const fallbackStars = [];
                         for (let i = 0; i < entities.length; i++) {
                             const e = entities[i];
-                            if (e !== this && !e.isOmni && e.y > 40 && e.y < height - 40) {
+                            if (e !== this && !e.isOmni && !e.isTess && e.y > 40 && e.y < height - 40) {
                                 fallbackStars.push(e);
                                 if (!e.isRgbCycling && !e.isMonoCycling && !e.isDistorted) {
                                     freshStars.push(e);
@@ -1747,7 +1811,7 @@
                 }
 
                 // REGULAR STAR: Distorted stars have a 10% chance to explode every 1 second (60 frames)
-                if (!this.isOmni && this.isDistorted) {
+                if (!this.isOmni && !this.isTess && this.isDistorted) {
                     if (this.distortExplodeTimer > 0) {
                         this.distortExplodeTimer--;
                     } else {
@@ -1791,12 +1855,12 @@
                 }
 
                 // REGULAR STAR: 25% RGB-Infused Laser Caster behavior
-                if (!this.isOmni && this.canCastRgbLaser) {
+                if (!this.isOmni && !this.isTess && this.canCastRgbLaser) {
                     if (this.rgbSubChargeTimer > 0) {
                         this.rgbSubChargeTimer--;
                         if (this.rgbSubChargeTimer <= 0) {
                             const target = this.rgbSubTargetStar;
-                            if (target && !target.isOmni && target.y > -40 && target.y < height + 40) {
+                            if (target && !target.isOmni && !target.isTess && target.y > -40 && target.y < height + 40) {
                                 const tx = target.x;
                                 const ty = target.y;
 
@@ -1851,7 +1915,7 @@
                         const maxRangeSq = 220 * 220;
                         for (let i = 0; i < entities.length; i++) {
                             const cand = entities[i];
-                            if (cand !== this && !cand.isOmni && !cand.isRgbCycling && cand.y > 40 && cand.y < height - 40) {
+                            if (cand !== this && !cand.isOmni && !cand.isTess && !cand.isRgbCycling && cand.y > 40 && cand.y < height - 40) {
                                 const dx = cand.x - this.x;
                                 const dy = cand.y - this.y;
                                 if (dx * dx + dy * dy <= maxRangeSq) {
@@ -1881,7 +1945,7 @@
                         this.rubikChargeTimer--;
 
                         // Track target star smoothly if it's still on screen
-                        if (this.rubikTargetStar && !this.rubikTargetStar.isOmni && this.rubikTargetStar.y > -50) {
+                        if (this.rubikTargetStar && !this.rubikTargetStar.isOmni && !this.rubikTargetStar.isTess && this.rubikTargetStar.y > -50) {
                             this.rubikTargetX = this.rubikTargetStar.x;
                             this.rubikTargetY = this.rubikTargetStar.y;
                         }
@@ -1891,7 +1955,7 @@
                             const tx = this.rubikTargetX;
                             const ty = this.rubikTargetY;
 
-                            if (this.rubikTargetStar && !this.rubikTargetStar.isOmni) {
+                            if (this.rubikTargetStar && !this.rubikTargetStar.isOmni && !this.rubikTargetStar.isTess) {
                                 if (isDice) {
                                     // Activate a 3-reel holographic slot wheel above the struck star
                                     // Each reel independently picks 0 (SEVEN), 1 (COIN), or 2 (BOMB)
@@ -1965,7 +2029,7 @@
                         let eligibleCount = 0;
                         for (let i = 0; i < entities.length; i++) {
                             const e = entities[i];
-                            if (e !== this && !e.isOmni && e.y > 55 && e.y < height - 40) {
+                            if (e !== this && !e.isOmni && !e.isTess && e.y > 55 && e.y < height - 40) {
                                 eligibleCount++;
                                 if (Math.random() < 1 / eligibleCount) {
                                     chosenStar = e;
@@ -2023,10 +2087,38 @@
             }
 
             /**
-             * Initiates the 4D Tesseract dimensional charge-up sequence
+             * Initiates the 4D Tesseract dimensional charge-up sequence (Hyper-Beam or Chaining Lightning)
              */
-            startTesseractCharge() {
+            startTesseractCharge(forcedMode = null) {
                 if (this.laserChargeTimer > 0 || this.laserFiringTimer > 0) return;
+
+                const regularStars = [];
+                for (let i = 0; i < entities.length; i++) {
+                    const e = entities[i];
+                    if (!e.isOmni && !e.isTess && e.y > 24 && e.y < height - 24 && e.x > 24 && e.x < width - 24) {
+                        regularStars.push(e);
+                    }
+                }
+
+                const useLightning = forcedMode === 'LIGHTNING'
+                    ? regularStars.length > 0
+                    : forcedMode === 'LASER'
+                        ? false
+                        : (regularStars.length > 0 && Math.random() < 0.5);
+
+                if (useLightning) {
+                    const chosen = regularStars[Math.floor(Math.random() * regularStars.length)];
+                    this.attackMode = 'LIGHTNING';
+                    this.lightningTargetStar = chosen;
+                    this.laserTargetAngle = Math.atan2(chosen.y - this.y, chosen.x - this.x);
+                    this.laserChargeDuration = Math.floor((1.6 + Math.random() * 0.8) * 60);
+                    this.laserChargeTimer = this.laserChargeDuration;
+                    this.chargeParticles = [];
+                    return;
+                }
+
+                this.attackMode = 'LASER';
+                this.lightningTargetStar = null;
 
                 // Aim mainly near the middle of the screen (central 28% zone)
                 const centerX = width * 0.5;
@@ -2043,6 +2135,7 @@
                     const e = entities[i];
                     if (
                         !e.isOmni &&
+                        !e.isTess &&
                         Math.abs(e.x - centerX) <= spreadX * 1.25 &&
                         Math.abs(e.y - centerY) <= spreadY * 1.25
                     ) {
@@ -2067,16 +2160,20 @@
             }
 
             /**
-             * Renders regular stars, RGB-cycling stars, and all 5 Omni Stars
+             * Renders regular stars, RGB-cycling stars, TESS, and all 5 Omni Stars
              */
             draw(ctx) {
                 ctx.save();
                 ctx.translate(this.x, this.y);
 
+                if (this.isTess) {
+                    this.drawTesseract(ctx);
+                    ctx.restore();
+                    return;
+                }
+
                 if (this.isOmni) {
-                    if (this.omniType === 'TESSERACT') {
-                        this.drawTesseract(ctx);
-                    } else if (this.omniType === 'HIGH_TECH_STAR') {
+                    if (this.omniType === 'HIGH_TECH_STAR') {
                         this.drawHighTechStar(ctx);
                     } else if (this.omniType === 'RGB_PRISM') {
                         this.drawRgbPrism(ctx);
@@ -2331,40 +2428,111 @@
                 // Charge-up telemetry corridor & imploding siphon particles
                 if (this.laserChargeTimer > 0) {
                     const progress = 1 - this.laserChargeTimer / this.laserChargeDuration;
-                    const beamLen = Math.hypot(width, height) * 1.4;
+                    const isLightningCharge = this.attackMode === 'LIGHTNING';
+                    const beamLen = isLightningCharge && this.lightningTargetStar
+                        ? Math.hypot(this.lightningTargetStar.x - this.x, this.lightningTargetStar.y - this.y)
+                        : Math.hypot(width, height) * 1.4;
 
                     ctx.save();
                     ctx.rotate(this.laserTargetAngle);
 
-                    // Pulsing crimson & white lock-on laser sightline
-                    ctx.strokeStyle = `rgba(255, 0, 0, ${0.35 + progress * 0.6})`;
-                    ctx.lineWidth = 1.5 + progress * 4;
-                    ctx.setLineDash([16, 10]);
-                    ctx.beginPath();
-                    ctx.moveTo(0, 0);
-                    ctx.lineTo(beamLen, 0);
-                    ctx.stroke();
-                    ctx.setLineDash([]);
+                    if (isLightningCharge) {
+                        // High-tech multi-arc voltage conduit & flickering secondary tendrils between Tesseract and target
+                        const arcCount = 2;
+                        for (let a = 0; a < arcCount; a++) {
+                            ctx.strokeStyle = a === 0
+                                ? `rgba(255, 0, 0, ${0.55 + progress * 0.45})`
+                                : `rgba(255, 255, 255, ${0.35 + progress * 0.6})`;
+                            ctx.lineWidth = a === 0 ? (2.6 + progress * 3.2) : (1.1 + progress * 1.4);
+                            ctx.beginPath();
+                            ctx.moveTo(0, 0);
+                            const segs = Math.max(5, Math.floor(beamLen / 22));
+                            for (let k = 1; k < segs; k++) {
+                                const t = k / segs;
+                                const env = Math.sin(t * Math.PI);
+                                const px = beamLen * t;
+                                const py = (Math.random() - 0.5) * (14 + progress * 24) * env;
+                                ctx.lineTo(px, py);
+                            }
+                            ctx.lineTo(beamLen, 0);
+                            ctx.stroke();
+                        }
 
-                    ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 + progress * 0.65})`;
-                    ctx.lineWidth = 1 + progress * 1.8;
-                    ctx.beginPath();
-                    ctx.moveTo(0, 0);
-                    ctx.lineTo(beamLen, 0);
-                    ctx.stroke();
+                        // Traveling high-voltage surge pulses racing toward target star
+                        const surgeSpacing = 75;
+                        const surgeOffset = (globalTime * (10 + progress * 18)) % surgeSpacing;
+                        for (let sd = surgeOffset; sd < beamLen; sd += surgeSpacing) {
+                            ctx.fillStyle = '#ffffff';
+                            ctx.beginPath();
+                            ctx.arc(sd, 0, 2.2 + progress * 2.2, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.strokeStyle = '#ff0000';
+                            ctx.lineWidth = 1.4;
+                            ctx.beginPath();
+                            ctx.arc(sd, 0, 5 + progress * 4, 0, Math.PI * 2);
+                            ctx.stroke();
+                        }
 
-                    // Surging chevrons along lock-on path
-                    const spacing = 110;
-                    const offset = (globalTime * (8 + progress * 16)) % spacing;
-                    ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 + progress * 0.5})`;
-                    ctx.lineWidth = 1.5;
-                    for (let d = offset; d < beamLen; d += spacing) {
-                        const chev = 8 + progress * 10;
+                        // Dual counter-rotating target lock reticles around initial lightning target
+                        ctx.save();
+                        ctx.translate(beamLen, 0);
+                        ctx.rotate(globalTime * 0.18);
+                        const retOuter = 16 + (1 - progress) * 20;
+                        ctx.strokeStyle = '#ff0000';
+                        ctx.lineWidth = 1.8;
+                        ctx.strokeRect(-retOuter / 2, -retOuter / 2, retOuter, retOuter);
+
+                        ctx.rotate(-globalTime * 0.36);
+                        const retInner = 10 + (1 - progress) * 12;
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(-retInner / 2, -retInner / 2, retInner, retInner);
+                        ctx.restore();
+
+                        // Crackling plasma halo around Tesseract core during lightning charge
+                        ctx.save();
+                        ctx.rotate(-this.laserTargetAngle);
+                        for (let c = 0; c < 4; c++) {
+                            const startA = globalTime * 0.14 + (c * Math.PI) / 2;
+                            const arcR = s * (1.75 + progress * 0.65);
+                            ctx.strokeStyle = c % 2 === 0 ? '#ff0000' : '#ffffff';
+                            ctx.lineWidth = 1.6 + progress;
+                            ctx.beginPath();
+                            ctx.arc(0, 0, arcR, startA, startA + 0.75);
+                            ctx.stroke();
+                        }
+                        ctx.restore();
+                    } else {
+                        // Pulsing crimson & white lock-on laser sightline
+                        ctx.strokeStyle = `rgba(255, 0, 0, ${0.35 + progress * 0.6})`;
+                        ctx.lineWidth = 1.5 + progress * 4;
+                        ctx.setLineDash([16, 10]);
                         ctx.beginPath();
-                        ctx.moveTo(d - chev, -chev);
-                        ctx.lineTo(d + chev * 0.6, 0);
-                        ctx.lineTo(d - chev, chev);
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo(beamLen, 0);
                         ctx.stroke();
+                        ctx.setLineDash([]);
+
+                        ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 + progress * 0.65})`;
+                        ctx.lineWidth = 1 + progress * 1.8;
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo(beamLen, 0);
+                        ctx.stroke();
+
+                        // Surging chevrons along lock-on path
+                        const spacing = 110;
+                        const offset = (globalTime * (8 + progress * 16)) % spacing;
+                        ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 + progress * 0.5})`;
+                        ctx.lineWidth = 1.5;
+                        for (let d = offset; d < beamLen; d += spacing) {
+                            const chev = 8 + progress * 10;
+                            ctx.beginPath();
+                            ctx.moveTo(d - chev, -chev);
+                            ctx.lineTo(d + chev * 0.6, 0);
+                            ctx.lineTo(d - chev, chev);
+                            ctx.stroke();
+                        }
                     }
                     ctx.restore();
 
@@ -3268,7 +3436,7 @@
                 // Vaporize regular stars intersecting the beam corridor
                 for (let sIdx = entities.length - 1; sIdx >= 0; sIdx--) {
                     const target = entities[sIdx];
-                    if (target.isOmni) continue; // Only destroys regular stars
+                    if (target.isOmni || target.isTess) continue; // Only destroys regular stars
 
                     const vx = target.x - ox;
                     const vy = target.y - oy;
@@ -3403,129 +3571,375 @@
         }
 
         /**
-         * Updates and renders the High-Tech Star's precision point-defense laser beams
+         * Builds jagged lightning bolt vertices between two points
          */
-        function updateAndDrawHighTechBeams() {
-            for (let i = highTechBeams.length - 1; i >= 0; i--) {
-                const beam = highTechBeams[i];
-                beam.life--;
-                if (beam.life <= 0) {
-                    highTechBeams.splice(i, 1);
-                    continue;
+        function buildLightningPoints(x1, y1, x2, y2, displacement) {
+            const dist = Math.hypot(x2 - x1, y2 - y1);
+            const steps = Math.max(4, Math.min(18, Math.floor(dist / 22)));
+            const nx = dist > 0.01 ? -(y2 - y1) / dist : 0;
+            const ny = dist > 0.01 ? (x2 - x1) / dist : 0;
+            const pts = [{ x: x1, y: y1 }];
+            for (let i = 1; i < steps; i++) {
+                const t = i / steps;
+                const envelope = Math.sin(t * Math.PI);
+                const offset = (Math.random() - 0.5) * 2 * displacement * envelope;
+                pts.push({
+                    x: x1 + (x2 - x1) * t + nx * offset,
+                    y: y1 + (y2 - y1) * t + ny * offset
+                });
+            }
+            pts.push({ x: x2, y: y2 });
+            return pts;
+        }
+
+        /**
+         * Fires the Tesseract's medium-sized Lightning attack at a random star,
+         * visually traveling to its target and chaining & splitting to the nearest stars
+         * with a 100% initial chance (-5% per chain/split)
+         */
+        function triggerTesseractLightning(owner, initialTarget) {
+            const struckSet = new Set();
+
+            // Resolve initial target star
+            let firstStar = initialTarget;
+            if (!firstStar || firstStar.isOmni || firstStar.isTess || !entities.includes(firstStar)) {
+                const pool = entities.filter((e) => !e.isOmni && !e.isTess);
+                if (pool.length === 0) return;
+                firstStar = pool[Math.floor(Math.random() * pool.length)];
+            }
+
+            function launchLightningBolt(fromX, fromY, targetStar, chainChance, depth) {
+                if (!targetStar || targetStar.isOmni || targetStar.isTess || struckSet.has(targetStar)) return;
+                struckSet.add(targetStar);
+
+                const tx = targetStar.x;
+                const ty = targetStar.y;
+                const dist = Math.hypot(tx - fromX, ty - fromY);
+                const travelFrames = Math.max(6, Math.min(18, Math.ceil(dist / 26)));
+
+                tesseractLightnings.push({
+                    fromX,
+                    fromY,
+                    tx,
+                    ty,
+                    targetStar,
+                    chainChance,
+                    depth,
+                    struckSet,
+                    displacement: Math.max(10, 24 - depth * 1.4),
+                    thickness: Math.max(2.0, 4.6 - depth * 0.25),
+                    travelProgress: 0,
+                    travelStep: 1 / travelFrames,
+                    impacted: false,
+                    life: 24,
+                    maxLife: 24
+                });
+            }
+
+            // Start with 100% (1.0) chain/split chance after hitting the first random star
+            launchLightningBolt(owner.x, owner.y, firstStar, 1.0, 0);
+        }
+
+        /**
+         * Updates and renders the Tesseract's traveling & chaining lightning bolts
+         */
+        function updateAndDrawTesseractLightnings() {
+            for (let i = tesseractLightnings.length - 1; i >= 0; i--) {
+                const bolt = tesseractLightnings[i];
+
+                // Track live target coordinates while traveling
+                if (!bolt.impacted && bolt.targetStar && !bolt.targetStar.isOmni && !bolt.targetStar.isTess && entities.includes(bolt.targetStar)) {
+                    bolt.tx = bolt.targetStar.x;
+                    bolt.ty = bolt.targetStar.y;
                 }
 
-                const alpha = beam.life / beam.maxLife;
+                if (bolt.travelProgress < 1) {
+                    bolt.travelProgress = Math.min(1, bolt.travelProgress + bolt.travelStep);
+                } else if (!bolt.impacted) {
+                    bolt.impacted = true;
+                    const tx = bolt.tx;
+                    const ty = bolt.ty;
+
+                    // Electrical discharge sparks at struck star
+                    for (let k = 0; k < 8; k++) {
+                        const ang = (Math.PI * 2 * k) / 8 + Math.random() * 0.35;
+                        const spd = 1.6 + Math.random() * 3.4;
+                        laserSparks.push({
+                            x: tx,
+                            y: ty,
+                            vx: Math.cos(ang) * spd,
+                            vy: Math.sin(ang) * spd,
+                            life: 22,
+                            maxLife: 22,
+                            isWhite: k % 2 === 0
+                        });
+                    }
+
+                    if (bolt.targetStar && !bolt.targetStar.isOmni && !bolt.targetStar.isTess && entities.includes(bolt.targetStar)) {
+                        queueStarRespawn(bolt.targetStar);
+                    }
+
+                    // Chain & split to nearest stars (100% initial chance, -10% per chain/split, always splits into 2 when triggered)
+                    if (bolt.chainChance > 0 && bolt.depth < 22) {
+                        const maxChainRangeSq = 260 * 260;
+                        const nearby = [];
+                        for (let j = 0; j < entities.length; j++) {
+                            const cand = entities[j];
+                            if (cand.isOmni || cand.isTess || bolt.struckSet.has(cand)) continue;
+                            const dx = cand.x - tx;
+                            const dy = cand.y - ty;
+                            const dSq = dx * dx + dy * dy;
+                            if (dSq <= maxChainRangeSq) {
+                                nearby.push({ star: cand, dSq });
+                            }
+                        }
+
+                        if (nearby.length > 0 && Math.random() < bolt.chainChance) {
+                            nearby.sort((a, b) => a.dSq - b.dSq);
+                            const nextChance = Math.max(0, Number((bolt.chainChance - 0.05).toFixed(4)));
+                            const splitCount = Math.min(2, nearby.length);
+
+                            for (let s = 0; s < splitCount; s++) {
+                                const nextTarget = nearby[s].star;
+                                bolt.struckSet.add(nextTarget);
+                                const nextDist = Math.hypot(nextTarget.x - tx, nextTarget.y - ty);
+                                const nextFrames = Math.max(5, Math.min(14, Math.ceil(nextDist / 26)));
+
+                                tesseractLightnings.push({
+                                    fromX: tx,
+                                    fromY: ty,
+                                    tx: nextTarget.x,
+                                    ty: nextTarget.y,
+                                    targetStar: nextTarget,
+                                    chainChance: nextChance,
+                                    depth: bolt.depth + 1,
+                                    struckSet: bolt.struckSet,
+                                    displacement: Math.max(10, 24 - (bolt.depth + 1) * 0.6),
+                                    thickness: Math.max(2.0, 4.6 - (bolt.depth + 1) * 0.12),
+                                    travelProgress: 0,
+                                    travelStep: 1 / nextFrames,
+                                    impacted: false,
+                                    life: 24,
+                                    maxLife: 24
+                                });
+                            }
+                        }
+                    }
+                } else {
+                    bolt.life--;
+                    if (bolt.life <= 0) {
+                        tesseractLightnings.splice(i, 1);
+                        continue;
+                    }
+                }
+
+                const headX = bolt.fromX + (bolt.tx - bolt.fromX) * bolt.travelProgress;
+                const headY = bolt.fromY + (bolt.ty - bolt.fromY) * bolt.travelProgress;
+                const pts = buildLightningPoints(bolt.fromX, bolt.fromY, headX, headY, bolt.displacement);
+                const subPts = buildLightningPoints(bolt.fromX, bolt.fromY, headX, headY, bolt.displacement * 1.45);
+                const alpha = bolt.impacted ? bolt.life / bolt.maxLife : 1.0;
 
                 ctx.save();
                 ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
 
-                // Outer crimson glow beam
+                // 1. Wide crimson high-voltage aura
+                ctx.strokeStyle = `rgba(255, 0, 0, ${0.42 * alpha})`;
+                ctx.lineWidth = bolt.thickness * 4.2 * alpha;
+                ctx.beginPath();
+                ctx.moveTo(pts[0].x, pts[0].y);
+                for (let p = 1; p < pts.length; p++) {
+                    ctx.lineTo(pts[p].x, pts[p].y);
+                }
+                ctx.stroke();
+
+                // 2. Primary crimson arc
+                ctx.strokeStyle = `rgba(255, 0, 0, ${0.92 * alpha})`;
+                ctx.lineWidth = bolt.thickness * 2.2 * alpha;
+                ctx.beginPath();
+                ctx.moveTo(pts[0].x, pts[0].y);
+                for (let p = 1; p < pts.length; p++) {
+                    ctx.lineTo(pts[p].x, pts[p].y);
+                }
+                ctx.stroke();
+
+                // 3. Secondary intertwined high-voltage filament & micro-forks
                 ctx.strokeStyle = `rgba(255, 0, 0, ${0.75 * alpha})`;
-                ctx.lineWidth = 5 * alpha;
+                ctx.lineWidth = bolt.thickness * 1.1 * alpha;
                 ctx.beginPath();
-                ctx.moveTo(beam.x1, beam.y1);
-                ctx.lineTo(beam.x2, beam.y2);
+                ctx.moveTo(subPts[0].x, subPts[0].y);
+                for (let p = 1; p < subPts.length; p++) {
+                    ctx.lineTo(subPts[p].x, subPts[p].y);
+                    if (p % 2 === 1 && p < subPts.length - 1) {
+                        const forkAngle = Math.atan2(subPts[p].y - subPts[p - 1].y, subPts[p].x - subPts[p - 1].x) + (p % 4 === 1 ? 0.65 : -0.65);
+                        const forkLen = 10 + Math.random() * 14;
+                        ctx.moveTo(subPts[p].x, subPts[p].y);
+                        ctx.lineTo(subPts[p].x + Math.cos(forkAngle) * forkLen, subPts[p].y + Math.sin(forkAngle) * forkLen);
+                        ctx.moveTo(subPts[p].x, subPts[p].y);
+                    }
+                }
                 ctx.stroke();
 
-                // Inner crisp pure white laser core
-                ctx.strokeStyle = `rgba(255, 255, 255, ${0.95 * alpha})`;
-                ctx.lineWidth = 1.8 * alpha;
+                // 4. Crisp pure white electric core
+                ctx.strokeStyle = `rgba(255, 255, 255, ${0.98 * alpha})`;
+                ctx.lineWidth = bolt.thickness * 0.95 * alpha;
                 ctx.beginPath();
-                ctx.moveTo(beam.x1, beam.y1);
-                ctx.lineTo(beam.x2, beam.y2);
+                ctx.moveTo(pts[0].x, pts[0].y);
+                for (let p = 1; p < pts.length; p++) {
+                    ctx.lineTo(pts[p].x, pts[p].y);
+                }
                 ctx.stroke();
 
-                // Impact reticle flash at target point
-                ctx.strokeStyle = `rgba(255, 0, 0, ${alpha})`;
-                ctx.lineWidth = 1.2;
-                ctx.beginPath();
-                ctx.arc(beam.x2, beam.y2, (1 - alpha) * 14 + 3, 0, Math.PI * 2);
-                ctx.stroke();
+                // 5. Luminous plasma nodes at major jagged vertices
+                for (let p = 1; p < pts.length - 1; p += 2) {
+                    ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(pts[p].x, pts[p].y, bolt.thickness * 0.65 * alpha, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 6. Bright plasma spearhead while traveling, or double electric shockwave on impact
+                if (!bolt.impacted) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(headX, headY, bolt.thickness * 1.45, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ff0000';
+                    ctx.lineWidth = 2.0;
+                    ctx.beginPath();
+                    ctx.arc(headX, headY, bolt.thickness * 2.6, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else {
+                    const blastR = (1 - alpha) * 22 + 5;
+                    ctx.strokeStyle = `rgba(255, 0, 0, ${0.92 * alpha})`;
+                    ctx.lineWidth = 2.0;
+                    ctx.beginPath();
+                    ctx.arc(bolt.tx, bolt.ty, blastR, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${0.85 * alpha})`;
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.arc(bolt.tx, bolt.ty, blastR * 0.6, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
 
                 ctx.restore();
             }
         }
 
         /**
-         * Updates and renders homing micro-missiles launched by Missile & Mothership High-Tech Stars
+         * Converts HSL color values to an "r, g, b" string for RGB stars and beams
+         */
+        window.hslToRgbString = function (h, s, l) {
+            const c = (1 - Math.abs(2 * l - 1)) * s;
+            const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+            const m = l - c / 2;
+            let r1 = 0, g1 = 0, b1 = 0;
+            if (h < 60) { r1 = c; g1 = x; }
+            else if (h < 120) { r1 = x; g1 = c; }
+            else if (h < 180) { g1 = c; b1 = x; }
+            else if (h < 240) { g1 = x; b1 = c; }
+            else if (h < 300) { r1 = x; b1 = c; }
+            else { r1 = c; b1 = x; }
+            return `${Math.round((r1 + m) * 255)}, ${Math.round((g1 + m) * 255)}, ${Math.round((b1 + m) * 255)}`;
+        };
+
+        /**
+         * Updates and renders High-Tech Star & Ship point-defense laser beams
+         */
+        function updateAndDrawHighTechBeams() {
+            for (let i = highTechBeams.length - 1; i >= 0; i--) {
+                const b = highTechBeams[i];
+                b.life--;
+                if (b.life <= 0) {
+                    highTechBeams.splice(i, 1);
+                    continue;
+                }
+                const alpha = b.life / b.maxLife;
+                ctx.save();
+                ctx.strokeStyle = `rgba(255, 0, 0, ${0.85 * alpha})`;
+                ctx.lineWidth = 3.2 * alpha;
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.stroke();
+
+                ctx.strokeStyle = `rgba(255, 255, 255, ${0.95 * alpha})`;
+                ctx.lineWidth = 1.3 * alpha;
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        /**
+         * Updates and renders homing micro-missiles launched by High-Tech Star variants
          */
         function updateAndDrawHighTechMissiles() {
             for (let i = highTechMissiles.length - 1; i >= 0; i--) {
                 const m = highTechMissiles[i];
                 m.life--;
-
                 if (m.life <= 0) {
                     highTechMissiles.splice(i, 1);
                     continue;
                 }
 
-                // Reacquire a valid on-screen regular star if current target was already destroyed
-                if (!m.target || m.target.isOmni || m.target.y < -20 || m.target.y > height + 20) {
-                    let bestStar = null;
-                    let bestDistSq = 320 * 320;
-                    for (let j = 0; j < entities.length; j++) {
-                        const cand = entities[j];
-                        if (cand.isOmni) continue;
-                        const dx = cand.x - m.x;
-                        const dy = cand.y - m.y;
-                        const dSq = dx * dx + dy * dy;
-                        if (dSq < bestDistSq) {
-                            bestDistSq = dSq;
-                            bestStar = cand;
-                        }
-                    }
-                    m.target = bestStar;
-                }
-
-                // Steer smoothly toward target star
-                if (m.target) {
-                    const dx = m.target.x - m.x;
-                    const dy = m.target.y - m.y;
-                    const dist = Math.hypot(dx, dy);
-
-                    if (dist <= m.target.size + 8) {
-                        const tx = m.target.x;
-                        const ty = m.target.y;
-                        for (let k = 0; k < 8; k++) {
-                            const ang = (Math.PI * 2 * k) / 8 + Math.random() * 0.3;
-                            const spd = 1.5 + Math.random() * 3.2;
-                            laserSparks.push({
-                                x: tx,
-                                y: ty,
-                                vx: Math.cos(ang) * spd,
-                                vy: Math.sin(ang) * spd,
-                                life: 22,
-                                maxLife: 22,
-                                isWhite: k % 2 === 0
-                            });
-                        }
-                        queueStarRespawn(m.target);
-                        highTechMissiles.splice(i, 1);
-                        continue;
-                    }
-
-                    const desiredAngle = Math.atan2(dy, dx);
-                    const currentAngle = Math.atan2(m.vy, m.vx);
-                    let diff = desiredAngle - currentAngle;
+                if (m.target && !m.target.isOmni && !m.target.isTess && entities.includes(m.target)) {
+                    const desiredAngle = Math.atan2(m.target.y - m.y, m.target.x - m.x);
+                    const curAngle = Math.atan2(m.vy, m.vx);
+                    let diff = desiredAngle - curAngle;
                     while (diff > Math.PI) diff -= Math.PI * 2;
                     while (diff < -Math.PI) diff += Math.PI * 2;
-
-                    const nextAngle = currentAngle + Math.max(-0.16, Math.min(0.16, diff));
-                    const speed = Math.min(6.4, Math.hypot(m.vx, m.vy) + 0.14);
-                    m.vx = Math.cos(nextAngle) * speed;
-                    m.vy = Math.sin(nextAngle) * speed;
+                    const newAngle = curAngle + Math.max(-0.14, Math.min(0.14, diff));
+                    const speed = Math.min(6.2, Math.hypot(m.vx, m.vy) + 0.08);
+                    m.vx = Math.cos(newAngle) * speed;
+                    m.vy = Math.sin(newAngle) * speed;
                 }
 
                 m.trail.push({ x: m.x, y: m.y });
-                if (m.trail.length > 7) m.trail.shift();
+                if (m.trail.length > 8) m.trail.shift();
 
                 m.x += m.vx;
                 m.y += m.vy;
 
-                // Render crimson exhaust trail
+                // Check hit against target or nearby regular star
+                let hitStar = null;
+                for (let j = entities.length - 1; j >= 0; j--) {
+                    const cand = entities[j];
+                    if (cand.isOmni || cand.isTess) continue;
+                    const dx = cand.x - m.x;
+                    const dy = cand.y - m.y;
+                    if (dx * dx + dy * dy <= (cand.size + 6) ** 2) {
+                        hitStar = cand;
+                        break;
+                    }
+                }
+
+                if (hitStar) {
+                    for (let k = 0; k < 6; k++) {
+                        const ang = (Math.PI * 2 * k) / 6;
+                        laserSparks.push({
+                            x: hitStar.x,
+                            y: hitStar.y,
+                            vx: Math.cos(ang) * 2.4,
+                            vy: Math.sin(ang) * 2.4,
+                            life: 16,
+                            maxLife: 16,
+                            isWhite: k % 2 === 0
+                        });
+                    }
+                    queueStarRespawn(hitStar);
+                    highTechMissiles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
                 if (m.trail.length > 1) {
-                    ctx.strokeStyle = 'rgba(255, 0, 0, 0.7)';
-                    ctx.lineWidth = 1.6;
+                    ctx.strokeStyle = 'rgba(255, 0, 0, 0.55)';
+                    ctx.lineWidth = 1.4;
                     ctx.beginPath();
                     ctx.moveTo(m.trail[0].x, m.trail[0].y);
                     for (let t = 1; t < m.trail.length; t++) {
@@ -3533,251 +3947,123 @@
                     }
                     ctx.stroke();
                 }
-
-                // Render sleek white-and-crimson dart warhead
-                const heading = Math.atan2(m.vy, m.vx);
-                ctx.save();
                 ctx.translate(m.x, m.y);
-                ctx.rotate(heading);
-
+                ctx.rotate(Math.atan2(m.vy, m.vx));
                 ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
-                ctx.moveTo(6, 0);
-                ctx.lineTo(-4, -2.6);
-                ctx.lineTo(-2.2, 0);
-                ctx.lineTo(-4, 2.6);
+                ctx.moveTo(4.5, 0);
+                ctx.lineTo(-3, -2.2);
+                ctx.lineTo(-3, 2.2);
                 ctx.closePath();
                 ctx.fill();
-
-                ctx.fillStyle = '#ff0000';
-                ctx.beginPath();
-                ctx.arc(-2.5, 0, 1.6, 0, Math.PI * 2);
-                ctx.fill();
-
                 ctx.restore();
             }
         }
 
         /**
-         * Converts HSL values (h in [0,360], s,l in [0,1]) to "r, g, b" string
+         * Updates and renders RGB, Mono, and Distort Prism laser beams
          */
-        window.hslToRgbString = function hslToRgbString(h, s, l) {
-            const c = (1 - Math.abs(2 * l - 1)) * s;
-            const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-            const m = l - c / 2;
-            let r = 0, g = 0, b = 0;
-
-            if (h < 60) { r = c; g = x; b = 0; }
-            else if (h < 120) { r = x; g = c; b = 0; }
-            else if (h < 180) { r = 0; g = c; b = x; }
-            else if (h < 240) { r = 0; g = x; b = c; }
-            else if (h < 300) { r = x; g = 0; b = c; }
-            else { r = c; g = 0; b = x; }
-
-            return `${Math.round((r + m) * 255)}, ${Math.round((g + m) * 255)}, ${Math.round((b + m) * 255)}`;
-        };
-
-        /**
-         * Updates and renders the RGB Prism's spectrum, monochrome, and distortion laser beams
-         */
-        window.updateAndDrawRgbPrismBeams = function updateAndDrawRgbPrismBeams() {
+        window.updateAndDrawRgbPrismBeams = function () {
             for (let i = rgbPrismBeams.length - 1; i >= 0; i--) {
-                const beam = rgbPrismBeams[i];
-                beam.life--;
-
-                if (beam.life <= 0) {
+                const b = rgbPrismBeams[i];
+                b.life--;
+                if (b.life <= 0) {
                     rgbPrismBeams.splice(i, 1);
                     continue;
                 }
-
-                const x1 = beam.owner ? beam.owner.x : beam.x1;
-                const y1 = beam.owner ? beam.owner.y : beam.y1;
-                const x2 = (beam.target && !beam.target.isOmni) ? beam.target.x : beam.x2;
-                const y2 = (beam.target && !beam.target.isOmni) ? beam.target.y : beam.y2;
-
-                const alpha = beam.life / beam.maxLife;
-                const dx = x2 - x1;
-                const dy = y2 - y1;
-                const dist = Math.hypot(dx, dy);
-                const angle = Math.atan2(dy, dx);
-                const baseHue = (globalTime * 8) % 360;
-                const mode = beam.mode || 'RGB';
-
-                ctx.save();
-                ctx.translate(x1, y1);
-                ctx.rotate(angle);
-
-                if (mode === 'MONO') {
-                    // 1. Monochrome white & black outer aura
-                    ctx.fillStyle = `rgba(255, 255, 255, ${0.34 * alpha})`;
-                    ctx.fillRect(0, -8 * alpha, dist, 16 * alpha);
-
-                    // 2. Pitch-black & pure-white dual core
-                    ctx.fillStyle = `rgba(0, 0, 0, ${0.9 * alpha})`;
-                    ctx.fillRect(0, -3.5 * alpha, dist, 7 * alpha);
-                    ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * alpha})`;
-                    ctx.fillRect(0, -1.5 * alpha, dist, 3 * alpha);
-
-                    // 3. Alternating black & white rings along beam
-                    const step = 42;
-                    const offset = ((beam.maxLife - beam.life) * 10) % step;
-                    for (let d = offset; d < dist; d += step) {
-                        ctx.strokeStyle = Math.floor(d / step) % 2 === 0
-                            ? `rgba(255, 255, 255, ${0.9 * alpha})`
-                            : `rgba(0, 0, 0, ${0.9 * alpha})`;
-                        ctx.lineWidth = 1.6;
-                        ctx.beginPath();
-                        ctx.arc(d, 0, 6 * alpha, 0, Math.PI * 2);
-                        ctx.stroke();
-                    }
-                } else if (mode === 'DISTORT') {
-                    // 1. Glitch crimson & white jagged beam
-                    ctx.fillStyle = `rgba(255, 0, 0, ${0.42 * alpha})`;
-                    ctx.fillRect(0, -9 * alpha, dist, 18 * alpha);
-
-                    ctx.strokeStyle = `rgba(255, 255, 255, ${0.95 * alpha})`;
-                    ctx.lineWidth = 2.2 * alpha;
-                    ctx.beginPath();
-                    ctx.moveTo(0, 0);
-                    for (let d = 16; d < dist; d += 18) {
-                        const jag = Math.sin(globalTime * 0.9 + d * 0.25) * 7 * alpha;
-                        ctx.lineTo(d, jag);
-                    }
-                    ctx.lineTo(dist, 0);
-                    ctx.stroke();
-                } else {
-                    // 1. Chromatic rainbow outer aura
-                    ctx.fillStyle = `hsla(${baseHue}, 100%, 55%, ${0.38 * alpha})`;
-                    ctx.fillRect(0, -9 * alpha, dist, 18 * alpha);
-
-                    // 2. Crisp pure white core beam
-                    ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * alpha})`;
-                    ctx.fillRect(0, -2.5 * alpha, dist, 5 * alpha);
-
-                    // 3. Traveling prismatic spectrum triangles along the beam
-                    const step = 44;
-                    const offset = ((beam.maxLife - beam.life) * 10) % step;
-                    for (let d = offset; d < dist; d += step) {
-                        const triHue = (baseHue + d * 0.6) % 360;
-                        const r = 7 * alpha;
-                        ctx.strokeStyle = `hsla(${triHue}, 100%, 60%, ${0.9 * alpha})`;
-                        ctx.lineWidth = 1.6;
-                        ctx.beginPath();
-                        ctx.moveTo(d + r, 0);
-                        ctx.lineTo(d - r * 0.6, -r * 0.85);
-                        ctx.lineTo(d - r * 0.6, r * 0.85);
-                        ctx.closePath();
-                        ctx.stroke();
-                    }
+                if (b.owner && entities.includes(b.owner)) {
+                    b.x1 = b.owner.x;
+                    b.y1 = b.owner.y;
                 }
-
-                // 4. Target impact ring
+                if (b.target && entities.includes(b.target)) {
+                    b.x2 = b.target.x;
+                    b.y2 = b.target.y;
+                }
+                const alpha = b.life / b.maxLife;
+                const mode = b.mode || 'RGB';
                 ctx.save();
-                ctx.translate(dist, 0);
-                ctx.strokeStyle = mode === 'MONO'
-                    ? `rgba(255, 255, 255, ${alpha})`
-                    : mode === 'DISTORT'
-                        ? `rgba(255, 0, 0, ${alpha})`
-                        : `hsla(${(baseHue + 120) % 360}, 100%, 60%, ${alpha})`;
-                ctx.lineWidth = 2;
+                if (mode === 'MONO') {
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${0.9 * alpha})`;
+                    ctx.lineWidth = 3.2 * alpha;
+                } else if (mode === 'DISTORT') {
+                    ctx.strokeStyle = `rgba(255, 0, 0, ${0.9 * alpha})`;
+                    ctx.lineWidth = 3.2 * alpha;
+                    ctx.setLineDash([6, 4]);
+                } else {
+                    const hue = (globalTime * 10 + i * 40) % 360;
+                    ctx.strokeStyle = `hsla(${hue}, 100%, 60%, ${0.9 * alpha})`;
+                    ctx.lineWidth = 3.2 * alpha;
+                }
                 ctx.beginPath();
-                ctx.arc(0, 0, (1 - alpha) * 16 + 7, 0, Math.PI * 2);
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
                 ctx.stroke();
-                ctx.restore();
+                ctx.setLineDash([]);
 
+                ctx.strokeStyle = `rgba(255, 255, 255, ${0.85 * alpha})`;
+                ctx.lineWidth = 1.1 * alpha;
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.stroke();
                 ctx.restore();
             }
         };
 
         /**
-         * Updates and renders the Godly Rubik's Cube geometric cubic laser beams
+         * Updates and renders Godly Rubik's Cube transmutation beams
          */
         function updateAndDrawRubikBeams() {
             for (let i = rubikBeams.length - 1; i >= 0; i--) {
-                const beam = rubikBeams[i];
-                beam.life--;
-
-                if (beam.life <= 0) {
+                const b = rubikBeams[i];
+                b.life--;
+                if (b.life <= 0) {
                     rubikBeams.splice(i, 1);
                     continue;
                 }
-
-                const x1 = beam.owner ? beam.owner.x : beam.x1;
-                const y1 = beam.owner ? beam.owner.y : beam.y1;
-                const x2 = (beam.target && !beam.target.isOmni) ? beam.target.x : beam.x2;
-                const y2 = (beam.target && !beam.target.isOmni) ? beam.target.y : beam.y2;
-
-                const alpha = beam.life / beam.maxLife;
-                const dx = x2 - x1;
-                const dy = y2 - y1;
-                const dist = Math.hypot(dx, dy);
-                const angle = Math.atan2(dy, dx);
-
-                ctx.save();
-                ctx.translate(x1, y1);
-                ctx.rotate(angle);
-
-                // 1. Outer Crimson Cubic Beam Envelope
-                ctx.fillStyle = `rgba(255, 0, 0, ${0.42 * alpha})`;
-                ctx.fillRect(0, -8 * alpha, dist, 16 * alpha);
-
-                // 2. Crisp Pure White Inner Core
-                ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * alpha})`;
-                ctx.fillRect(0, -2.5 * alpha, dist, 5 * alpha);
-
-                // 3. Rotating Wireframe Cube Nodes Traveling Along the Beam
-                const cubeStep = 46;
-                const offset = ((beam.maxLife - beam.life) * 9) % cubeStep;
-                for (let d = offset; d < dist; d += cubeStep) {
-                    ctx.save();
-                    ctx.translate(d, 0);
-                    ctx.rotate(globalTime * 0.14 + d * 0.04);
-                    const boxSize = 11 * alpha;
-                    ctx.strokeStyle = d % (cubeStep * 2) < cubeStep ? '#ff0000' : '#ffffff';
-                    ctx.lineWidth = 1.5;
-                    ctx.strokeRect(-boxSize / 2, -boxSize / 2, boxSize, boxSize);
-                    ctx.restore();
+                if (b.owner && entities.includes(b.owner)) {
+                    b.x1 = b.owner.x;
+                    b.y1 = b.owner.y;
                 }
-
-                // 4. Nested Cubic Containment Cage at Target Star
+                if (b.target && entities.includes(b.target)) {
+                    b.x2 = b.target.x;
+                    b.y2 = b.target.y;
+                }
+                const alpha = b.life / b.maxLife;
                 ctx.save();
-                ctx.translate(dist, 0);
-                ctx.rotate(-globalTime * 0.12);
-                const cageSize = (1 - alpha) * 24 + 12;
-                ctx.strokeStyle = `rgba(255, 0, 0, ${alpha})`;
-                ctx.lineWidth = 2;
-                ctx.strokeRect(-cageSize / 2, -cageSize / 2, cageSize, cageSize);
+                ctx.strokeStyle = `rgba(255, 0, 0, ${0.85 * alpha})`;
+                ctx.lineWidth = 3.0 * alpha;
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.stroke();
 
-                ctx.rotate(Math.PI / 4);
-                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-                ctx.lineWidth = 1.4;
-                ctx.strokeRect(-cageSize * 0.42, -cageSize * 0.42, cageSize * 0.84, cageSize * 0.84);
-                ctx.restore();
-
+                ctx.strokeStyle = `rgba(255, 255, 255, ${0.9 * alpha})`;
+                ctx.lineWidth = 1.2 * alpha;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.stroke();
                 ctx.restore();
             }
         }
 
         /**
-         * Updates and renders the 3-reel holographic slot machine above stars hit by the 1% Godly Gambling Dice
-         * Outcomes:
-         * - 3 Sevens ('SEVEN'): Turns the star into an RGB version of an Omni Star
-         * - 3 Coins ('COIN'): Randomizes the star like the normal Godly Rubik's Cube
-         * - 3 Bombs ('BOMB'): Detonates the star in a shockwave explosion
-         * - No 3-of-a-kind ('NONE'): Nothing happens
+         * Updates and renders 3-reel holographic Gambling Dice slots above struck stars
          */
         function updateAndDrawGamblingSlots() {
+            const symbols = ['7', '$', '!'];
             for (let i = gamblingSlots.length - 1; i >= 0; i--) {
                 const slot = gamblingSlots[i];
                 slot.timer++;
 
-                // Follow target star position while it exists
-                if (slot.target && !slot.target.isOmni && slot.target.y > -60) {
+                if (slot.target && !slot.target.isOmni && !slot.target.isTess && entities.includes(slot.target)) {
                     slot.x = slot.target.x;
                     slot.y = slot.target.y;
                 }
 
-                // Spin each of the 3 reels sequentially, locking into its rolled symbol one by one
+                // Spin reels sequentially and lock onto finalReels
                 for (let r = 0; r < 3; r++) {
                     const lockFrame = 45 + r * 22;
                     if (slot.timer < lockFrame) {
@@ -3789,89 +4075,28 @@
                     }
                 }
 
-                // Trigger jackpot/penalty effect once all 3 reels lock (frame 95)
+                // Trigger 3-of-a-kind outcome once all 3 reels lock
                 if (!slot.resolved && slot.timer >= 95) {
                     slot.resolved = true;
-                    const tx = slot.x;
-                    const ty = slot.y;
-                    const star = slot.target;
-
-                    if (slot.outcome === 'SEVEN') {
-                        // 3 SEVENS: Transform into an RGB version of an Omni Star!
-                        const inactiveOmnis = [];
-                        for (let k = 0; k < ALL_OMNI_TYPES.length; k++) {
-                            const t = ALL_OMNI_TYPES[k];
-                            if (!activeOmniCounts[t]) inactiveOmnis.push(t);
-                        }
-
-                        if (star && !star.isOmni) {
-                            if (inactiveOmnis.length > 0) {
-                                const chosenOmni = inactiveOmnis[Math.floor(Math.random() * inactiveOmnis.length)];
-                                star.reset(true, chosenOmni);
-                                star.x = tx;
-                                star.y = ty;
-                                star.isRgbOmni = true;
-                                star.rgbHueOffset = Math.random() * 360;
-                            } else {
-                                // Fallback if all 5 Omni types are already on screen: supercharge into an RGB Omni-sized prismatic star
-                                star.isRgbCycling = true;
-                                star.canCastRgbLaser = true;
-                                star.rgbSubCooldown = 30;
-                                star.size = Math.max(star.size * 2.4, 12);
-                                star.hasRing = true;
-                            }
-                        }
-
-                        // Rainbow 777 celebration sparks & non-pushing RGB wave
-                        triggerPrismExplosion(tx, ty, 'RGB');
+                    if (slot.outcome === 'SEVEN' && slot.target && entities.includes(slot.target)) {
+                        slot.target.isRgbCycling = true;
+                        slot.target.canCastRgbLaser = true;
+                        slot.target.size *= 1.45;
                     } else if (slot.outcome === 'COIN') {
-                        // 3 COINS: Transmute/randomize the star like the normal Godly Rubik's Cube
-                        if (star && !star.isOmni) {
-                            star.randomizeStarAppearance();
-                        }
-                        for (let k = 0; k < 14; k++) {
-                            const ang = (Math.PI * 2 * k) / 14;
-                            const spd = 1.6 + Math.random() * 2.8;
-                            laserSparks.push({
-                                x: tx,
-                                y: ty,
-                                vx: Math.cos(ang) * spd,
-                                vy: Math.sin(ang) * spd,
-                                life: 24,
-                                maxLife: 24,
-                                isWhite: k % 2 === 0
-                            });
-                        }
+                        triggerPrismExplosion(slot.x, slot.y, 'RGB');
                     } else if (slot.outcome === 'BOMB') {
-                        // 3 BOMBS: Explode the star with a crimson-and-white shockwave!
                         pulses.push({
-                            x: tx,
-                            y: ty,
-                            r: 6,
+                            x: slot.x,
+                            y: slot.y,
+                            r: 0,
                             prevR: 0,
                             maxR: 185,
                             speed: 5.5,
                             alpha: 1.0,
+                            clickMode: 'VAPORIZE',
                             hitSet: new Set()
                         });
-                        for (let k = 0; k < 18; k++) {
-                            const ang = Math.random() * Math.PI * 2;
-                            const spd = 2.0 + Math.random() * 4.5;
-                            laserSparks.push({
-                                x: tx,
-                                y: ty,
-                                vx: Math.cos(ang) * spd,
-                                vy: Math.sin(ang) * spd,
-                                life: 28,
-                                maxLife: 28,
-                                isWhite: k % 3 === 0
-                            });
-                        }
-                        if (star && !star.isOmni) {
-                            queueStarRespawn(star);
-                        }
                     }
-                    // If slot.outcome === 'NONE' (no 3-of-a-kind), nothing happens!
                 }
 
                 if (slot.timer >= slot.duration) {
@@ -3879,88 +4104,25 @@
                     continue;
                 }
 
-                // Render Holographic 3-Reel Slot Machine UI above the star
-                const alpha = slot.timer > slot.duration - 20
-                    ? (slot.duration - slot.timer) / 20
-                    : Math.min(1, slot.timer / 10);
-
-                const boxW = 74;
-                const boxH = 28;
-                const drawX = slot.x;
-                const drawY = Math.max(32, slot.y - 34);
-
+                const fade = slot.timer > slot.duration - 20 ? (slot.duration - slot.timer) / 20 : 1;
                 ctx.save();
-                ctx.globalAlpha = alpha;
-                ctx.translate(drawX, drawY);
+                ctx.translate(slot.x, slot.y - 24);
+                ctx.globalAlpha = Math.max(0, fade);
 
-                // Connector tether line down to star
-                ctx.strokeStyle = 'rgba(255, 0, 0, 0.75)';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+                ctx.strokeStyle = '#ff0000';
                 ctx.lineWidth = 1.2;
-                ctx.beginPath();
-                ctx.moveTo(0, boxH / 2);
-                ctx.lineTo(0, Math.min(28, slot.y - drawY));
-                ctx.stroke();
+                ctx.fillRect(-24, -10, 48, 18);
+                ctx.strokeRect(-24, -10, 48, 18);
 
-                // Slot housing panel (#000000 with #ff0000 & #ffffff tech borders)
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.92)';
-                ctx.beginPath();
-                ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 4);
-                ctx.fill();
-
-                ctx.strokeStyle = slot.resolved && slot.outcome === 'SEVEN'
-                    ? `hsl(${(globalTime * 12) % 360}, 100%, 60%)`
-                    : '#ff0000';
-                ctx.lineWidth = 1.8;
-                ctx.stroke();
-
-                // Draw 3 individual reel cells
-                const cellW = (boxW - 10) / 3;
+                ctx.font = 'bold 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
                 for (let r = 0; r < 3; r++) {
-                    const cx = -boxW / 2 + 5 + r * cellW + cellW / 2;
-                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-                    ctx.lineWidth = 1;
-                    ctx.strokeRect(cx - cellW / 2 + 1, -boxH / 2 + 4, cellW - 2, boxH - 8);
-
-                    const sym = slot.reels[r];
-                    if (sym === 0) {
-                        // SEVEN ('7')
-                        ctx.fillStyle = (slot.resolved && slot.outcome === 'SEVEN')
-                            ? `hsl(${(globalTime * 14 + r * 40) % 360}, 100%, 62%)`
-                            : '#ff0000';
-                        ctx.font = 'bold 14px Orbitron, sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText('7', cx, 1);
-                    } else if (sym === 1) {
-                        // COIN (High-tech white & crimson gold-style token)
-                        ctx.fillStyle = '#ffffff';
-                        ctx.beginPath();
-                        ctx.arc(cx, 0, 6.2, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.strokeStyle = '#ff0000';
-                        ctx.lineWidth = 1.4;
-                        ctx.stroke();
-                        ctx.fillStyle = '#ff0000';
-                        ctx.fillRect(cx - 1, -3.2, 2, 6.4);
-                    } else {
-                        // BOMB (Crimson-fuse high-tech bomb)
-                        ctx.fillStyle = '#ff0000';
-                        ctx.beginPath();
-                        ctx.arc(cx, 1.5, 5.5, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.strokeStyle = '#ffffff';
-                        ctx.lineWidth = 1.3;
-                        ctx.beginPath();
-                        ctx.moveTo(cx + 2, -3);
-                        ctx.lineTo(cx + 5, -6.5);
-                        ctx.stroke();
-                        ctx.fillStyle = '#ffffff';
-                        ctx.beginPath();
-                        ctx.arc(cx + 5.5, -7, 1.6, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
+                    const sym = symbols[slot.reels[r]];
+                    ctx.fillStyle = sym === '7' ? '#ff0000' : '#ffffff';
+                    ctx.fillText(sym, -14 + r * 14, -1);
                 }
-
                 ctx.restore();
             }
         }
@@ -4033,7 +4195,7 @@
 
                         if (clickMode === 'VAPORIZE') {
                             // Destroys regular stars on contact with crisp crimson & white sparks
-                            if (!ent.isOmni) {
+                            if (!ent.isOmni && !ent.isTess) {
                                 for (let k = 0; k < 6; k++) {
                                     const ang = Math.random() * Math.PI * 2;
                                     const spd = 1.4 + Math.random() * 2.8;
@@ -4054,7 +4216,7 @@
 
                         if (clickMode === 'RANDOMIZE') {
                             // Transmutes regular stars' color, shape, and rings like the Godly Rubik's Cube
-                            if (!ent.isOmni) {
+                            if (!ent.isOmni && !ent.isTess) {
                                 ent.randomizeStarAppearance();
                                 for (let k = 0; k < 5; k++) {
                                     const ang = (Math.PI * 2 * k) / 5;
@@ -4074,7 +4236,7 @@
 
                         if (clickMode === 'GABLE') {
                             // Spawns a 3-reel holographic Godly Gambling Dice slot machine above touched regular stars
-                            if (!ent.isOmni && !gamblingSlots.some(s => s.target === ent)) {
+                            if (!ent.isOmni && !ent.isTess && !gamblingSlots.some(s => s.target === ent)) {
                                 const finalReels = [
                                     Math.floor(Math.random() * 3),
                                     Math.floor(Math.random() * 3),
@@ -4107,7 +4269,7 @@
 
                         if (p.isRgbWave) {
                             // Prism shockwave converts regular stars into that Prism variant's state WITHOUT pushing them
-                            if (!ent.isOmni) {
+                            if (!ent.isOmni && !ent.isTess) {
                                 const waveMode = p.waveMode || 'RGB';
                                 if (waveMode === 'MONO') {
                                     ent.isMonoCycling = true;
@@ -4122,8 +4284,8 @@
                                 }
                             }
                         } else {
-                            // 4D Tesseract is completely immune to all shockwaves
-                            if (ent.isOmni && ent.omniType === 'TESSERACT') continue;
+                            // TESS (4D Tesseract) is completely immune to all shockwaves
+                            if (ent.isTess) continue;
                             // Rare Omni Star variants (Mothership, Mono Hole, Gambling Dice, Awakened Prism, Super Ship) are immune to non-Tesseract shockwaves
                             const isRareOmni = ent.isOmni && (
                                 ent.highTechVariant === 'MOTHERSHIP' ||
@@ -4237,7 +4399,7 @@
 
             for (let i = 0; i < entities.length; i++) {
                 const ent = entities[i];
-                if (ent.isOmni && ent.omniType === 'TESSERACT') continue;
+                if (ent.isTess) continue;
 
                 const dx = holdGravityVortex.x - ent.x;
                 const dy = holdGravityVortex.y - ent.y;
@@ -4352,6 +4514,8 @@
         const eyeClosedIcon = document.getElementById('eyeClosedIcon');
         const shockwaveMenuBtn = document.getElementById('shockwaveMenuBtn');
         const shockwaveHudPanel = document.getElementById('shockwaveHudPanel');
+        const tessAttackHudPanel = document.getElementById('tessAttackHudPanel');
+        const tessAttackOptBtns = document.querySelectorAll('.tess-attack-opt-btn');
         const currentWaveModeLabel = document.getElementById('currentWaveModeLabel');
         const waveSizeBtns = document.querySelectorAll('.wave-size-btn');
         const waveOptionBtns = document.querySelectorAll('.wave-opt-btn');
@@ -4364,6 +4528,7 @@
             shockwaveMenuBtn.classList.toggle('hidden', !hudVisible);
             if (!hudVisible) {
                 shockwaveHudPanel.classList.add('hidden');
+                tessAttackHudPanel.classList.add('hidden');
             }
             eyeOpenIcon.classList.toggle('hidden', !hudVisible);
             eyeClosedIcon.classList.toggle('hidden', hudVisible);
@@ -4410,7 +4575,7 @@
             const inactive = ALL_OMNI_TYPES.filter((t) => !activeOmniCounts[t]);
             if (inactive.length === 0) return;
             const chosen = inactive[Math.floor(Math.random() * inactive.length)];
-            const candidate = entities.find((e) => !e.isOmni);
+            const candidate = entities.find((e) => !e.isOmni && !e.isTess);
             if (candidate) {
                 candidate.reset(true, chosen);
             } else {
@@ -4430,7 +4595,7 @@
             const available = rarePool.filter((r) => !activeOmniCounts[r.type]);
             const pick = (available.length > 0 ? available : rarePool)[Math.floor(Math.random() * (available.length > 0 ? available.length : rarePool.length))];
 
-            let targetEnt = entities.find((e) => e.isOmni && e.omniType === pick.type) || entities.find((e) => !e.isOmni);
+            let targetEnt = entities.find((e) => e.isOmni && e.omniType === pick.type) || entities.find((e) => !e.isOmni && !e.isTess);
             if (targetEnt) {
                 if (targetEnt.isOmni && targetEnt.omniType === pick.type) {
                     targetEnt.reset(true, 'NONE');
@@ -4442,43 +4607,44 @@
 
         document.getElementById('forceRemoveOmniBtn').addEventListener('click', () => {
             for (let i = 0; i < entities.length; i++) {
-                if (entities[i].isOmni) {
+                if (entities[i].isOmni && !isRareOmniEntity(entities[i])) {
                     entities[i].reset(true, 'NONE');
                 }
             }
-            tesseractLasers.length = 0;
             rebuildOmniCounts();
         });
 
         document.getElementById('forceRemoveRareBtn').addEventListener('click', () => {
             for (let i = 0; i < entities.length; i++) {
-                const e = entities[i];
-                if (e.isOmni && (
-                    (e.omniType === 'HIGH_TECH_STAR' && e.highTechVariant === 'MOTHERSHIP') ||
-                    (e.omniType === 'RGB_PRISM' && e.prismVariant === 'AWAKENED') ||
-                    (e.omniType === 'GODLY_RUBIK' && e.rubikVariant === 'GAMBLING_DICE') ||
-                    (e.omniType === 'BLACK_HOLE' && e.blackHoleVariant === 'MONO_HOLE') ||
-                    (e.omniType === 'THE_SHIP' && e.shipVariant === 'SUPER_SHIP')
-                )) {
-                    e.reset(true, 'NONE');
+                if (isRareOmniEntity(entities[i])) {
+                    entities[i].reset(true, 'NONE');
                 }
             }
             rebuildOmniCounts();
+            updateRareSpawnButtonState();
         });
 
-        // Top-Right Force Laser & Feature On/Off Toggles
+        // Top-Right Force TESS Attack Selector & Feature On/Off Toggles
         document.getElementById('forceLaserBtn').addEventListener('click', () => {
-            let tess = entities.find((e) => e.isOmni && e.omniType === 'TESSERACT');
-            if (!tess) {
-                const candidate = entities.find((e) => !e.isOmni);
-                if (candidate) {
-                    candidate.reset(true, 'TESSERACT');
-                    tess = candidate;
+            tessAttackHudPanel.classList.toggle('hidden');
+        });
+
+        tessAttackOptBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const chosenAttack = btn.dataset.tessAttack;
+                let tess = entities.find((e) => e.isTess);
+                if (!tess) {
+                    const candidate = entities.find((e) => !e.isOmni && !e.isTess);
+                    if (candidate) {
+                        candidate.reset(true, 'TESSERACT');
+                        tess = candidate;
+                    }
                 }
-            }
-            if (tess) {
-                tess.startTesseractCharge();
-            }
+                if (tess) {
+                    tess.startTesseractCharge(chosenAttack);
+                }
+                tessAttackHudPanel.classList.add('hidden');
+            });
         });
 
         function bindFeatureToggle(btnId, getter, setter) {
@@ -4543,6 +4709,7 @@
             }
 
             updateAndDrawTesseractLasers();
+            updateAndDrawTesseractLightnings();
             updateAndDrawHighTechBeams();
             updateAndDrawHighTechMissiles();
             window.updateAndDrawRgbPrismBeams();
