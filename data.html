@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="https://tbaria.com/projects/persist.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Z-notes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0b0b;
+            color: #ffffff;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .hacker-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Desk workspace background */
+        .desk-surface {
+            background: #121212;
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(255, 0, 51, 0.03) 0%, transparent 80%),
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        /* Index Card styling */
+        .index-card {
+            position: absolute;
+            width: 240px;
+            background: #ffffff;
+            color: #000000;
+            border-radius: 4px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.8), 0 0 10px rgba(255, 0, 51, 0.2);
+            border: 2px solid #000000;
+            cursor: grab;
+            transition: box-shadow 0.2s ease, transform 0.1s ease;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .index-card:active {
+            cursor: grabbing;
+            box-shadow: 0 15px 30px rgba(255, 0, 51, 0.4);
+            transform: scale(1.02);
+        }
+
+        /* Tab on index card */
+        .card-tab {
+            background: #000000;
+            color: #ff0033;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 11px;
+            padding: 3px 8px;
+            align-self: flex-start;
+            border-bottom-right-radius: 6px;
+            font-weight: bold;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .card-tab:hover {
+            background: #ff0033;
+            color: #ffffff;
+        }
+
+        .card-content {
+            padding: 12px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 14px;
+            color: #111111;
+            word-break: break-word;
+            line-height: 1.4;
+            min-height: 70px;
+        }
+
+        .card-footer {
+            padding: 6px 12px;
+            background: #f1f1f1;
+            border-top: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 10px;
+            color: #666;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #ff0033;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 0 4px;
+            transition: color 0.2s;
+        }
+
+        .delete-btn:hover {
+            color: #cc0000;
+            background: rgba(255, 0, 51, 0.1);
+            border-radius: 2px;
+        }
+
+        /* Cyberpunk HUD Overlay */
+        .hud-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .hud-window {
+            background: #0a0a0a;
+            border: 2px solid #ff0033;
+            box-shadow: 0 0 30px rgba(255, 0, 51, 0.4);
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .hud-header {
+            background: #ff0033;
+            color: #ffffff;
+            padding: 10px 16px;
+            font-family: 'Share Tech Mono', monospace;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            letter-spacing: 0.1em;
+        }
+
+        .hud-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex-grow: 1;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .hud-note-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-left: 3px solid #ff0033;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 0 4px 4px 0;
+        }
+
+        .hud-note-text {
+            color: #ffffff;
+            font-size: 14px;
+        }
+
+        .hud-empty {
+            color: #666;
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+        }
+
+        /* Custom scrollbar for HUD */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0b0b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #ff0033;
+            border-radius: 3px;
+        }
+
+        /* Status notification message box */
+        .modal-msg {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #000000;
+            border: 1px solid #ff0033;
+            color: #ff0033;
+            padding: 10px 18px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 13px;
+            box-shadow: 0 4px 12px rgba(255, 0, 51, 0.3);
+            display: none;
+            z-index: 10000;
+            border-radius: 4px;
+            letter-spacing: 0.05em;
+        }
+
+        /* Auth Modal Overlay */
+        .auth-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 20000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(6px);
+        }
+        .auth-box {
+            background: #0d0d0d;
+            border: 2px solid #ff0033;
+            box-shadow: 0 0 35px rgba(255, 0, 51, 0.4);
+            width: 90%;
+            max-width: 400px;
+            padding: 30px;
+            border-radius: 6px;
+            font-family: 'Share Tech Mono', monospace;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+    <!-- Auth Modal (Shown when not logged in) -->
+    <div id="authOverlay" class="auth-overlay">
+        <div class="auth-box">
+            <h2 class="text-xl font-bold text-white mb-2 tracking-wider">// Z-NOTES AUTHENTICATION</h2>
+            <p class="text-xs text-neutral-400 mb-6">Enter credentials to access secure desk workspace.</p>
+            
+            <div class="flex flex-col gap-4">
+                <div>
+                    <label class="block text-xs text-[#ff0033] mb-1">USERNAME</label>
+                    <input 
+                        type="text" 
+                        id="authUsername" 
+                        placeholder="e.g. z_operator" 
+                        class="w-full bg-neutral-900 border border-neutral-700 text-white hacker-font px-3 py-2 text-sm rounded focus:outline-none focus:border-[#ff0033]"
+                    />
+                </div>
+                <div>
+                    <label class="block text-xs text-[#ff0033] mb-1">4-DIGIT PIN</label>
+                    <input 
+                        type="password" 
+                        id="authPin" 
+                        maxlength="4" 
+                        placeholder="••••" 
+                        class="w-full bg-neutral-900 border border-neutral-700 text-white hacker-font px-3 py-2 text-sm rounded focus:outline-none focus:border-[#ff0033] tracking-widest text-center text-lg"
+                    />
+                </div>
+                
+                <div class="flex gap-3 mt-4">
+                    <button 
+                        id="loginBtn" 
+                        class="flex-1 bg-neutral-900 hover:bg-[#ff0033] text-white border border-[#ff0033] hacker-font font-bold py-2.5 text-sm rounded transition-all cursor-pointer"
+                    >
+                        [LOG IN]
+                    </button>
+                    <button 
+                        id="signupBtn" 
+                        class="flex-1 bg-[#ff0033] hover:bg-red-700 text-white hacker-font font-bold py-2.5 text-sm rounded transition-all cursor-pointer shadow-[0_0_15px_rgba(255,0,51,0.4)]"
+                    >
+                        [SIGN UP]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Navigation / Control Bar -->
+    <header class="bg-black border-b border-[#ff0033]/40 px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-4 z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-3 h-3 bg-[#ff0033] animate-pulse rounded-full"></div>
+            <h1 class="hacker-font text-2xl font-bold tracking-wider text-white">Z-NOTES <span class="text-[#ff0033] text-sm">// SECURE_DESK</span></h1>
+            <span id="welcomeUserText" class="hacker-font text-xs text-neutral-400 ml-4 hidden sm:inline">Welcome Z-user.</span>
+            <button id="logoutBtn" class="hidden hacker-font text-[11px] bg-neutral-900 hover:bg-[#ff0033] text-neutral-300 hover:text-white border border-neutral-800 px-2.5 py-1 rounded transition-colors cursor-pointer ml-2">[LOG OUT]</button>
+        </div>
+
+        <!-- Note Input & Controls Form -->
+        <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            <input 
+                type="text" 
+                id="noteInput" 
+                placeholder="Type note content..." 
+                class="bg-neutral-900 border border-neutral-700 text-white hacker-font px-3 py-2 text-sm rounded focus:outline-none focus:border-[#ff0033] flex-grow md:w-64"
+            />
+            <input 
+                type="text" 
+                id="categoryInput" 
+                placeholder="Category (optional)" 
+                class="bg-neutral-900 border border-neutral-700 text-white hacker-font px-3 py-2 text-sm rounded focus:outline-none focus:border-[#ff0033] w-36"
+            />
+            <button 
+                id="addBtn" 
+                class="bg-[#ff0033] hover:bg-red-700 text-white hacker-font font-bold px-5 py-2 text-sm rounded shadow-[0_0_15px_rgba(255,0,51,0.4)] transition-all cursor-pointer"
+            >
+                [+ ADD NOTE]
+            </button>
+        </div>
+    </header>
+
+    <!-- Category Preset Bar -->
+    <div class="bg-neutral-950 border-b border-neutral-900 px-6 py-2 flex items-center gap-3 z-10 overflow-x-auto">
+        <span class="hacker-font text-xs text-neutral-500 uppercase tracking-widest">Presets:</span>
+        <button class="preset-btn hacker-font text-xs bg-neutral-900 hover:bg-[#ff0033] hover:text-white border border-neutral-800 text-neutral-300 px-3 py-1 rounded transition-colors cursor-pointer" data-cat="todo">#todo</button>
+        <button class="preset-btn hacker-font text-xs bg-neutral-900 hover:bg-[#ff0033] hover:text-white border border-neutral-800 text-neutral-300 px-3 py-1 rounded transition-colors cursor-pointer" data-cat="idea">#idea</button>
+        <button class="preset-btn hacker-font text-xs bg-neutral-900 hover:bg-[#ff0033] hover:text-white border border-neutral-800 text-neutral-300 px-3 py-1 rounded transition-colors cursor-pointer" data-cat="work">#work</button>
+        <button class="preset-btn hacker-font text-xs bg-neutral-900 hover:bg-[#ff0033] hover:text-white border border-neutral-800 text-neutral-300 px-3 py-1 rounded transition-colors cursor-pointer" data-cat="urgent">#urgent</button>
+        <span class="hacker-font text-[11px] text-neutral-600 ml-auto hidden lg:inline">[Double-click preset or single-click category tab to open HUD]</span>
+    </div>
+
+    <!-- Desk Workspace Area -->
+    <main id="deskArea" class="desk-surface flex-grow relative overflow-hidden">
+        <!-- Index cards will be dynamically rendered here -->
+    </main>
+
+    <!-- Cyberpunk Category HUD Modal Overlay -->
+    <div id="hudOverlay" class="hud-overlay">
+        <div class="hud-window">
+            <div class="hud-header">
+                <span id="hudTitle">[HUD // CATEGORY]</span>
+                <button id="hudCloseBtn" class="text-white hover:text-black hover:bg-white px-2 py-0.5 rounded font-bold transition-colors cursor-pointer">[X]</button>
+            </div>
+            <div id="hudBody" class="hud-body">
+                <!-- Filtered notes populate here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Message Box -->
+    <div class="modal-msg" id="msgBox">Note added to desk.</div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Configuration for Google Form and Google Sheet CSV persistence
+            const GOOGLE_FORM_ACTION_URL = ''; // e.g., https://docs.google.com/forms/u/0/d/e/1FAIpQLSc.../formResponse
+            const GOOGLE_SHEET_CSV_URL = ''; // e.g., https://docs.google.com/spreadsheets/d/.../export?format=csv
+            const FORM_FIELDS = {
+                notes: 'entry.11111111',     // 1. notes
+                category: 'entry.22222222',  // 2. Category's
+                content: 'entry.33333333',   // 3. What's on the notes
+                position: 'entry.44444444'   // 4. Position of notes
+            };
+
+            let currentUser = localStorage.getItem('z_current_user') || null;
+            const notes = [];
+            const deskArea = document.getElementById('deskArea');
+            const noteInput = document.getElementById('noteInput');
+            const categoryInput = document.getElementById('categoryInput');
+            const addBtn = document.getElementById('addBtn');
+            const msgBox = document.getElementById('msgBox');
+            const hudOverlay = document.getElementById('hudOverlay');
+            const hudTitle = document.getElementById('hudTitle');
+            const hudBody = document.getElementById('hudBody');
+            const hudCloseBtn = document.getElementById('hudCloseBtn');
+            const authOverlay = document.getElementById('authOverlay');
+            const authUsername = document.getElementById('authUsername');
+            const authPin = document.getElementById('authPin');
+            const loginBtn = document.getElementById('loginBtn');
+            const signupBtn = document.getElementById('signupBtn');
+            const logoutBtn = document.getElementById('logoutBtn');
+            const welcomeUserText = document.getElementById('welcomeUserText');
+
+            let draggedNote = null;
+            let draggedCardElement = null;
+            let dragOffsetX = 0;
+            let dragOffsetY = 0;
+
+            function updateAuthUI() {
+                if (currentUser) {
+                    authOverlay.style.display = 'none';
+                    if (welcomeUserText) welcomeUserText.textContent = `Welcome Z-user: ${currentUser}.`;
+                    if (logoutBtn) logoutBtn.classList.remove('hidden');
+                } else {
+                    authOverlay.style.display = 'flex';
+                    if (welcomeUserText) welcomeUserText.textContent = 'Welcome Z-user.';
+                    if (logoutBtn) logoutBtn.classList.add('hidden');
+                }
+            }
+
+            // Auth Handlers
+            signupBtn.addEventListener('click', () => {
+                const username = authUsername.value.trim().toLowerCase();
+                const pin = authPin.value.trim();
+
+                if (!username) {
+                    showMessage('ERROR: Username required.');
+                    return;
+                }
+                if (!/^\d{4}$/.test(pin)) {
+                    showMessage('ERROR: PIN must be exactly 4 digits.');
+                    return;
+                }
+
+                let usersDb = JSON.parse(localStorage.getItem('z_users_db') || '{}');
+                if (usersDb[username]) {
+                    showMessage('ERROR: Username already exists.');
+                    return;
+                }
+
+                usersDb[username] = pin;
+                localStorage.setItem('z_users_db', JSON.stringify(usersDb));
+                localStorage.setItem('z_current_user', username);
+                currentUser = username;
+
+                authUsername.value = '';
+                authPin.value = '';
+                updateAuthUI();
+                loadNotes();
+                showMessage(`ACCOUNT_CREATED // WELCOME ${username}`);
+            });
+
+            loginBtn.addEventListener('click', () => {
+                const username = authUsername.value.trim().toLowerCase();
+                const pin = authPin.value.trim();
+
+                if (!username || !pin) {
+                    showMessage('ERROR: Enter username and PIN.');
+                    return;
+                }
+
+                let usersDb = JSON.parse(localStorage.getItem('z_users_db') || '{}');
+                if (!usersDb[username] || usersDb[username] !== pin) {
+                    showMessage('ERROR: Invalid username or PIN.');
+                    return;
+                }
+
+                localStorage.setItem('z_current_user', username);
+                currentUser = username;
+
+                authUsername.value = '';
+                authPin.value = '';
+                updateAuthUI();
+                loadNotes();
+                showMessage(`ACCESS_GRANTED // WELCOME ${username}`);
+            });
+
+            logoutBtn.addEventListener('click', () => {
+                localStorage.removeItem('z_current_user');
+                currentUser = null;
+                notes.length = 0;
+                renderNotes();
+                updateAuthUI();
+                showMessage('SESSION_TERMINATED // LOGGED OUT');
+            });
+
+            function showMessage(text) {
+                if (!msgBox) return;
+                msgBox.textContent = text;
+                msgBox.style.display = 'block';
+                setTimeout(() => {
+                    msgBox.style.display = 'none';
+                }, 2000);
+            }
+
+            function saveToStorage() {
+                if (!currentUser) return;
+                localStorage.setItem(`z_notes_data_${currentUser}`, JSON.stringify(notes));
+            }
+
+            async function loadNotes() {
+                notes.length = 0;
+                if (!currentUser) return;
+
+                if (!GOOGLE_SHEET_CSV_URL) {
+                    const saved = localStorage.getItem(`z_notes_data_${currentUser}`);
+                    if (saved) {
+                        try { notes.push(...JSON.parse(saved)); } catch(e){}
+                    }
+                    renderNotes();
+                    return;
+                }
+                try {
+                    const response = await fetch(GOOGLE_SHEET_CSV_URL);
+                    const csvText = await response.text();
+                    const rows = parseCSV(csvText);
+                    const loadedNotes = [];
+                    for (let i = 1; i < rows.length; i++) {
+                        const row = rows[i];
+                        if (row.length >= 5) {
+                            const text = row[3] || '';
+                            const category = (row[2] || '').trim().toLowerCase();
+                            const posStr = row[4] || '50,50';
+                            let x = 50, y = 50;
+                            if (posStr.includes(',')) {
+                                const parts = posStr.split(',');
+                                x = parseFloat(parts[0]) || 50;
+                                y = parseFloat(parts[1]) || 50;
+                            }
+                            if (text) {
+                                loadedNotes.push({ text, category, x, y });
+                            }
+                        }
+                    }
+                    if (loadedNotes.length > 0) {
+                        notes.push(...loadedNotes);
+                    } else {
+                        const saved = localStorage.getItem(`z_notes_data_${currentUser}`);
+                        if (saved) {
+                            try { notes.push(...JSON.parse(saved)); } catch(e){}
+                        }
+                    }
+                } catch (e) {
+                    console.error('CSV load error:', e);
+                    const saved = localStorage.getItem(`z_notes_data_${currentUser}`);
+                    if (saved) {
+                        try { notes.push(...JSON.parse(saved)); } catch(e){}
+                    }
+                }
+                renderNotes();
+            }
+
+            function parseCSV(text) {
+                let p = '', row = [''], ret = [row], i = 0, r = 0, s = !0, l;
+                for (l of text) {
+                    if ('"' === l) {
+                        if (s && l === p) row[row.length - 1] += l;
+                        s = !s;
+                    } else if (',' === l && s) {
+                        row.push(l = '');
+                    } else if ('\r' === l && s) {
+                        // skip
+                    } else if ('\n' === l && s) {
+                        row = [l = ''];
+                        ret.push(row);
+                    } else {
+                        row[row.length - 1] += l;
+                    }
+                    p = l;
+                }
+                return ret;
+            }
+
+            function addNote() {
+                if (!noteInput) return;
+                const text = noteInput.value.trim();
+                const category = categoryInput ? categoryInput.value.trim().toLowerCase() : '';
+
+                if (!text) {
+                    showMessage('ERROR: Note text cannot be empty.');
+                    return;
+                }
+
+                const deskRect = deskArea ? deskArea.getBoundingClientRect() : { width: 800, height: 600 };
+                const cardWidth = 240;
+                const cardHeight = 160;
+
+                let posX = 50;
+                let posY = 50;
+
+                if (category) {
+                    const match = notes.find(n => n.category === category);
+                    if (match) {
+                        posX = match.x + 30;
+                        posY = match.y + 30;
+                    } else {
+                        posX = 50 + (notes.length * 40) % (Math.max(200, deskRect.width - cardWidth - 100));
+                        posY = 50 + Math.floor((notes.length * 40) / (Math.max(200, deskRect.width - cardWidth - 100))) * 60;
+                    }
+                } else {
+                    posX = 50 + (notes.length * 45) % Math.max(200, (deskRect.width - cardWidth - 100));
+                    posY = 50 + (Math.floor(notes.length / 5) * 60) % Math.max(100, (deskRect.height - cardHeight - 100));
+                }
+
+                posX = Math.max(20, Math.min(posX, deskRect.width - cardWidth - 20));
+                posY = Math.max(20, Math.min(posY, deskRect.height - cardHeight - 20));
+
+                const noteObj = { text, category, x: posX, y: posY };
+                notes.push(noteObj);
+                saveToStorage();
+
+                if (GOOGLE_FORM_ACTION_URL) {
+                    const formData = new URLSearchParams();
+                    formData.append(FORM_FIELDS.notes, 'Note_' + Date.now());
+                    formData.append(FORM_FIELDS.category, category || 'none');
+                    formData.append(FORM_FIELDS.content, text);
+                    formData.append(FORM_FIELDS.position, `${posX},${posY}`);
+
+                    fetch(GOOGLE_FORM_ACTION_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        body: formData
+                    }).catch(err => console.error('Form submit error:', err));
+                }
+
+                renderNotes();
+                noteInput.value = '';
+                if (categoryInput) categoryInput.value = '';
+                noteInput.focus();
+                showMessage('NOTE_CREATED // UPLOADED TO DESK');
+            }
+
+            function renderNotes() {
+                if (!deskArea) return;
+                deskArea.innerHTML = '';
+
+                notes.forEach((note, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'index-card';
+                    card.style.left = note.x + 'px';
+                    card.style.top = note.y + 'px';
+
+                    let html = '';
+                    if (note.category) {
+                        html += `<div class="card-tab" title="Click to open HUD for #${escapeHtml(note.category)}" data-category="${escapeHtml(note.category)}">${escapeHtml(note.category)}</div>`;
+                    }
+                    html += `<div class="card-content">> ${escapeHtml(note.text)}</div>`;
+                    html += `<div class="card-footer"><span>[SECURE_NODE]</span><button class="delete-btn" data-index="${index}">[X]</button></div>`;
+
+                    card.innerHTML = html;
+
+                    const delBtn = card.querySelector('.delete-btn');
+                    if (delBtn) {
+                        delBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            notes.splice(index, 1);
+                            saveToStorage();
+                            renderNotes();
+                            showMessage('NOTE_DELETED');
+                        });
+                    }
+
+                    const tabEl = card.querySelector('.card-tab');
+                    if (tabEl) {
+                        tabEl.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            openCategoryHUD(note.category);
+                        });
+                    }
+
+                    card.addEventListener('mousedown', (e) => {
+                        draggedNote = note;
+                        draggedCardElement = card;
+                        const deskRect = deskArea.getBoundingClientRect();
+                        dragOffsetX = e.clientX - (deskRect.left + note.x);
+                        dragOffsetY = e.clientY - (deskRect.top + note.y);
+                        card.style.zIndex = 1000;
+                        e.stopPropagation();
+                    });
+
+                    card.addEventListener('touchstart', (e) => {
+                        if (e.touches.length > 0) {
+                            draggedNote = note;
+                            draggedCardElement = card;
+                            const deskRect = deskArea.getBoundingClientRect();
+                            dragOffsetX = e.touches[0].clientX - (deskRect.left + note.x);
+                            dragOffsetY = e.touches[0].clientY - (deskRect.top + note.y);
+                            card.style.zIndex = 1000;
+                        }
+                        e.stopPropagation();
+                    }, {passive: true});
+
+                    deskArea.appendChild(card);
+                });
+            }
+
+            window.addEventListener('mousemove', (e) => {
+                if (!draggedNote || !draggedCardElement || !deskArea) return;
+                const deskRect = deskArea.getBoundingClientRect();
+                let newX = e.clientX - deskRect.left - dragOffsetX;
+                let newY = e.clientY - deskRect.top - dragOffsetY;
+
+                newX = Math.max(10, Math.min(newX, deskRect.width - 240));
+                newY = Math.max(10, Math.min(newY, deskRect.height - 150));
+
+                draggedCardElement.style.left = newX + 'px';
+                draggedCardElement.style.top = newY + 'px';
+                draggedNote.x = newX;
+                draggedNote.y = newY;
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (draggedNote && draggedCardElement) {
+                    draggedCardElement.style.zIndex = '';
+                    draggedNote = null;
+                    draggedCardElement = null;
+                    saveToStorage();
+                    renderNotes();
+                }
+            });
+
+            window.addEventListener('touchmove', (e) => {
+                if (!draggedNote || !draggedCardElement || e.touches.length === 0 || !deskArea) return;
+                const deskRect = deskArea.getBoundingClientRect();
+                let newX = e.touches[0].clientX - deskRect.left - dragOffsetX;
+                let newY = e.touches[0].clientY - deskRect.top - dragOffsetY;
+
+                newX = Math.max(10, Math.min(newX, deskRect.width - 240));
+                newY = Math.max(10, Math.min(newY, deskRect.height - 150));
+
+                draggedCardElement.style.left = newX + 'px';
+                draggedCardElement.style.top = newY + 'px';
+                draggedNote.x = newX;
+                draggedNote.y = newY;
+            }, {passive: true});
+
+            window.addEventListener('touchend', () => {
+                if (draggedNote && draggedCardElement) {
+                    draggedCardElement.style.zIndex = '';
+                    draggedNote = null;
+                    draggedCardElement = null;
+                    saveToStorage();
+                    renderNotes();
+                }
+            });
+
+            function escapeHtml(str) {
+                return (str || '').replace(/[&<>'"]/g, 
+                    tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+                );
+            }
+
+            if (addBtn) addBtn.addEventListener('click', addNote);
+            if (noteInput) {
+                noteInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') addNote();
+                });
+            }
+            if (categoryInput) {
+                categoryInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') addNote();
+                });
+            }
+
+            // Preset button handlers
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const cat = btn.getAttribute('data-cat');
+                    if (categoryInput && categoryInput.value === cat) {
+                        categoryInput.value = '';
+                        btn.classList.remove('active');
+                    } else {
+                        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        if (categoryInput) categoryInput.value = cat;
+                    }
+                });
+
+                btn.addEventListener('dblclick', (e) => {
+                    e.preventDefault();
+                    const cat = btn.getAttribute('data-cat');
+                    openCategoryHUD(cat);
+                });
+            });
+
+            function openCategoryHUD(categoryName) {
+                if (!hudOverlay || !hudTitle || !hudBody) return;
+                const filteredNotes = notes.filter(n => n.category && n.category.toLowerCase() === categoryName.toLowerCase());
+                hudTitle.textContent = `[HUD // CATEGORY: #${categoryName.toUpperCase()}]`;
+                
+                if (filteredNotes.length === 0) {
+                    hudBody.innerHTML = `<div class="hud-empty">> NO_SIGNALS_FOUND_FOR_CATEGORY: #${escapeHtml(categoryName)}</div>`;
+                } else {
+                    hudBody.innerHTML = '';
+                    filteredNotes.forEach((note) => {
+                        const globalIndex = notes.indexOf(note);
+                        const item = document.createElement('div');
+                        item.className = 'hud-note-item';
+                        item.innerHTML = `
+                            <div class="hud-note-text">> ${escapeHtml(note.text)}</div>
+                            <button class="delete-btn hud-del-btn" data-index="${globalIndex}">[DELETE]</button>
+                        `;
+                        const delHudBtn = item.querySelector('.hud-del-btn');
+                        if (delHudBtn) {
+                            delHudBtn.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                notes.splice(globalIndex, 1);
+                                saveToStorage();
+                                renderNotes();
+                                openCategoryHUD(categoryName);
+                                showMessage('NOTE_DELETED_VIA_HUD');
+                            });
+                        }
+                        hudBody.appendChild(item);
+                    });
+                }
+                hudOverlay.style.display = 'flex';
+            }
+
+            if (hudCloseBtn) {
+                hudCloseBtn.addEventListener('click', () => {
+                    hudOverlay.style.display = 'none';
+                });
+            }
+            if (hudOverlay) {
+                hudOverlay.addEventListener('click', (e) => {
+                    if (e.target === hudOverlay) {
+                        hudOverlay.style.display = 'none';
+                    }
+                });
+            }
+
+            // Initialize App state & Auth UI
+            updateAuthUI();
+            if (currentUser) {
+                loadNotes();
+            }
+
+            // Initial focus
+            if (authUsername) authUsername.focus();
+        });
+    </script>
+</body>
+</html>
